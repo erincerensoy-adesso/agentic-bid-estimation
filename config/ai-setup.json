@@ -1,0 +1,18 @@
+{
+  "_comment": "How much of the potential gain the allowed models and harnesses unlock: model tier factor M and harness factor H. The models themselves are in model-catalog.json.",
+  "modelTierFactors": {
+    "AI Native": 1.0,
+    "AI Native (borderline)": 0.85,
+    "AI Assisted": 0.5,
+    "Not Recommended": 0.0,
+    "Unproven": 0.0
+  },
+  "harnesses": [
+    { "id": "aifactory-claude-code", "name": "AIFactory on Claude Code", "factor": 1.0 },
+    { "id": "aifactory-copilot", "name": "AIFactory on GitHub Copilot", "factor": 1.0 },
+    { "id": "claude-code", "name": "Claude Code without AIFactory", "factor": 0.75 },
+    { "id": "copilot", "name": "GitHub Copilot without AIFactory", "factor": 0.75 },
+    { "id": "other-agentic", "name": "Other agentic harness", "factor": 0.6 },
+    { "id": "chat-only", "name": "No harness (chat only)", "factor": 0.3 }
+  ]
+}

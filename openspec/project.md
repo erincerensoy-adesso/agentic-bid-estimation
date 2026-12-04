@@ -10,7 +10,7 @@ Source specification: "Bid Estimation App — MVP Specification", v0.2, 15 Novem
 - exceljs, unpdf, mammoth, @anthropic-ai/sdk with zod; vitest for unit tests
 
 ## Project Conventions
-- All calculation parameters live in `config/estimation.config.json`; the model catalog in `config/model-catalog.json`
+- All calculation parameters live in `config/` (staffing, survey, gains, ai-setup, costs; see `config/README.md`); the model catalog in `config/model-catalog.json`
 - `lib/calc.ts` is pure and side-effect-free; every formula change needs a unit test
 - Commit messages in imperative mood
 

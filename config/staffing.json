@@ -1,0 +1,49 @@
+{
+  "_comment": "Roles, how resource lines are mapped to them, and working-time constants. Edit and restart the app.",
+  "roles": [ "Delivery Manager", "RE", "QA", "UX-UI", "Architect", "Dev", "DevOps" ],
+  "roleMapping": [
+    {
+      "role": "DevOps",
+      "contains": [ "devops" ],
+      "wholeWords": [  ]
+    },
+    {
+      "role": "Architect",
+      "contains": [ "arch" ],
+      "wholeWords": [  ]
+    },
+    {
+      "role": "Dev",
+      "contains": [ "dev", "engineer" ],
+      "wholeWords": [  ]
+    },
+    {
+      "role": "QA",
+      "contains": [ "qa", "quality", "test" ],
+      "wholeWords": [  ]
+    },
+    {
+      "role": "RE",
+      "contains": [ "analyst", "requirement" ],
+      "wholeWords": [ "ba" ]
+    },
+    {
+      "role": "UX-UI",
+      "contains": [ "ux", "ui", "design" ],
+      "wholeWords": [  ]
+    },
+    {
+      "role": "Delivery Manager",
+      "contains": [ "delivery", "manager", "pm" ],
+      "wholeWords": [  ]
+    }
+  ],
+  "followsProject": {
+    "_comment": "Level-of-effort lines: they run as long as the project and do not set the AI duration. They keep their baseline staffing for the shorter AI plan. Matched by role or by words in the line title; the operator can change it per line.",
+    "roles": [ "Delivery Manager" ],
+    "titleContains": [ "delivery manager", "scrum master", "project manager", "program manager", "programme manager" ]
+  },
+  "pdPerMonth": 20,
+  "aiWeekWorkingDays": 5,
+  "defaultWorkingDaysPerWeek": 5
+}

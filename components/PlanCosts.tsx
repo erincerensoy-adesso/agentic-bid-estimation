@@ -150,7 +150,7 @@ export function PlanCards({ result, plan, dispatch }: { result: CalcResult; plan
         <h3 className="lookup-h">Lookup table: {PLAN_NAME[plan]}</h3>
         <Lookup plan={plan} />
         <p className="side-text small">
-          Prices from claude.com/pricing (checked 17 November 2026). All values are in config/estimation.config.json.
+          Prices from claude.com/pricing (checked 17 November 2026). Prices and rates are in config/costs.json.
         </p>
       </section>
     </section>

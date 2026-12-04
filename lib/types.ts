@@ -122,7 +122,7 @@ export interface PricingConfig {
 
 export interface EstimationConfig {
   roles: Role[];
-  /** Per-role gain range; see the comment in config/estimation.config.json. */
+  /** Per-role gain range; see the comment in config/gains.json. */
   gainRanges: Record<Role, GainRange>;
   pdPerMonth: number;
   aiWeekWorkingDays: number;
