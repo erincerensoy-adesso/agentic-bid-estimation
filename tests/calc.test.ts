@@ -15,6 +15,8 @@ import type { CalcInput, Capability, EstimationConfig, Level, QuestionId, Role, 
  */
 const specCfg: EstimationConfig = {
   ...config,
+  // The spec's token rates (spec 9.2); the shipped config has calibrated rates (RE below Dev).
+  tokenRates: { ...config.tokenRates, RE: { min: 1500, max: 2500 } },
   // The spec's worked example predates level-of-effort lines: every line sets the AI duration.
   followsProject: { roles: [], titleContains: [] },
   gainRanges: Object.fromEntries(config.roles.map((r) => [r, { floor: 1.5, minPotential: 2, maxGain: 10 }])) as EstimationConfig["gainRanges"],

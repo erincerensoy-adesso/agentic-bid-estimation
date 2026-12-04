@@ -1,16 +1,16 @@
 {
-  "_comment": "AI cost: token rates per role (Claude Enterprise usage) and Claude plan prices. dayRates are reserved for a later release.",
+  "_comment": "AI cost: token rates per role (Claude Enterprise usage, USD per AI FTE-month) and Claude plan prices. RE is set below Dev: analysts mostly write and review documents, with less agentic coding. dayRates are reserved for a later release.",
   "tokenRates": {
     "Architect": { "min": 2000, "max": 3000 },
     "Dev": { "min": 1000, "max": 2000 },
     "QA": { "min": 1000, "max": 2000 },
-    "RE": { "min": 1500, "max": 2500 },
+    "RE": { "min": 800, "max": 1500 },
     "UX-UI": { "min": 500, "max": 1000 },
     "DevOps": { "min": 1000, "max": 2000 },
     "Delivery Manager": { "min": 300, "max": 600 }
   },
   "pricing": {
-    "_comment": "Claude plan prices in USD, from claude.com/pricing (checked 17 November 2026; 'Price and plans are subject to change'). Seats are counted per resource line as the line's peak AI FTE rounded up to whole people, paid in whole months for the weeks the line is active on the AI timeline.",
+    "_comment": "Claude plan prices in USD, from claude.com/pricing (checked 17 November 2026; 'Price and plans are subject to change'). Seats are counted per role: in each billing month of weeksPerMonth weeks, a role needs its highest weekly AI FTE rounded up to whole people.",
     "weeksPerMonth": 4,
     "enterprise": {
       "label": "Claude Enterprise (token based)",
