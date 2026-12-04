@@ -524,3 +524,18 @@ input.sr-only:focus-visible + .dropzone { outline: 2px solid var(--brand); outli
 .next-steps li strong { font-size: 0.95rem; }
 .next-steps li span:last-child { font-size: 0.8rem; line-height: 1.45; color: var(--ink-2); }
 .next-num { display: inline-flex; width: 28px; height: 28px; border-radius: 50%; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 700; background: var(--brand-tint); color: var(--brand-dark); }
+
+/* Plan cost calculation */
+.calc { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.calc h3 { margin: 0; font-size: 1rem; }
+.calc .panel-title { margin-bottom: 0; }
+.calc-formula { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--ink-2); }
+.calc-formula b { color: var(--ink); font-weight: 600; }
+.calc-table td, .lookup-table td { vertical-align: middle; }
+.calc-table th, .calc-table td { padding-left: 0.4rem; padding-right: 0.4rem; }
+.calc-table th { white-space: normal; }
+.calc-table .line-sub { display: block; font-size: 0.75rem; color: var(--muted); }
+.lookup-h { margin-top: 0.5rem !important; }
+.mstrip { display: inline-flex; gap: 1px; }
+.mstrip i { font-style: normal; font-size: 0.7rem; font-variant-numeric: tabular-nums; min-width: 16px; padding: 0 1px; height: 20px; line-height: 20px; text-align: center; border-radius: 3px; background: var(--brand-tint); color: var(--info-ink); font-weight: 600; }
+.mstrip i.zero { background: var(--line-soft); color: var(--muted); font-weight: 400; }

@@ -75,7 +75,7 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
             <span className="kpi-cost">{fmtUSD(plan.min)}</span>
             <span className="kpi-before">to {fmtUSD(plan.max)}</span>
           </div>
-          <div className="kpi-sub">{plan.people} people · {plan.seatMonths} seat-months</div>
+          <div className="kpi-sub">{plan.people} people · {plan.seatMonths} seat person-months</div>
         </div>
       </div>
 

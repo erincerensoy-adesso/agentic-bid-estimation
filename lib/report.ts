@@ -15,6 +15,10 @@ export interface ReportInput extends CalcInput {
 }
 
 const PD = "#,##0.0";
+
+function sumOf<K extends "seatMin" | "seatMax" | "usageMin" | "usageMax">(rows: Record<K, number>[], k: K): number {
+  return rows.reduce((a, r) => a + r[k], 0);
+}
 const GAIN = '0.00"x"';
 const USD = '"$"#,##0';
 const FTE = "0.00";
@@ -169,9 +173,9 @@ export async function buildReport(
 
   // AI Cost: all three Claude plans
   const tc = wb.addWorksheet("AI Cost");
-  widths(tc, [34, 26, 10, 13, 16, 16, 16, 16, 16, 16]);
+  widths(tc, [34, 30, 12, 16, 16, 16, 14, 14, 16, 16, 14, 14, 40]);
   tc.addRow(["Comparison"]).font = { bold: true };
-  headerRow(tc, ["Plan", "Used for headline", "People", "Seat-months", "Total min (USD)", "Total max (USD)"]);
+  headerRow(tc, ["Plan", "Used for headline", "Peak people", "Seat person-months", "Total min (USD)", "Total max (USD)"]);
   for (const p of PLANS) {
     const row = tc.addRow([costs[p].label, p === plan ? "Yes" : "", costs[p].people, costs[p].seatMonths, costs[p].min, costs[p].max]);
     row.getCell(5).numFmt = USD;
@@ -179,27 +183,53 @@ export async function buildReport(
     if (p === plan) row.font = { bold: true };
   }
   tc.addRow([
-    `Seats: each resource line needs its peak AI FTE rounded up to whole people, paid in whole months (${cfg.pricing.weeksPerMonth} weeks) for the weeks it is active on the AI timeline.`,
+    `Seats are counted per role: lines of the same role share people. In each billing month (${cfg.pricing.weeksPerMonth} weeks of the AI timeline) a role needs its highest weekly AI FTE rounded up to whole people; seat person-months are those numbers summed.`,
   ]);
   for (const p of PLANS) {
     tc.addRow([]);
     tc.addRow([costs[p].label]).font = { bold: true };
-    headerRow(tc, ["Role", "Seat / plan", "People", "Seat-months", "Seats min", "Seats max", "Token usage min", "Token usage max", "Total min", "Total max"]);
-    for (const r of costs[p].roles) {
-      const row = tc.addRow([r.role, r.detail, r.people, r.seatMonths, r.seatMin, r.seatMax, r.usageMin, r.usageMax, r.min, r.max]);
-      for (let c = 5; c <= 10; c++) row.getCell(c).numFmt = USD;
-    }
-    const tot = tc.addRow([
-      "Total", null, costs[p].people, costs[p].seatMonths,
-      ...(["seatMin", "seatMax", "usageMin", "usageMax"] as const).map((k) => costs[p].roles.reduce((a, r) => a + r[k], 0)),
-      costs[p].min, costs[p].max,
+    headerRow(tc, [
+      "Role", "Seat / plan", "Peak people", "Seat person-months", "Price per person-month min", "Price per person-month max",
+      "Seats min", "Seats max", "Token usage min", "Token usage max", "Total min", "Total max", `People per month (M1–M${costs[p].months})`,
     ]);
-    for (let c = 5; c <= 10; c++) tot.getCell(c).numFmt = USD;
+    const first = tc.rowCount + 1;
+    for (const r of costs[p].roles) {
+      const row = tc.addRow([r.role, r.detail, r.people, r.seatMonths, r.priceMin, r.priceMax, null, null, r.usageMin, r.usageMax, null, null, r.monthlyPeople.join(" ")]);
+      const n = row.number;
+      // Formulas so the calculation can be checked in Excel.
+      row.getCell(7).value = { formula: `D${n}*E${n}`, result: r.seatMin };
+      row.getCell(8).value = { formula: `D${n}*F${n}`, result: r.seatMax };
+      row.getCell(11).value = { formula: `G${n}+I${n}`, result: r.min };
+      row.getCell(12).value = { formula: `H${n}+J${n}`, result: r.max };
+      for (let c = 5; c <= 12; c++) row.getCell(c).numFmt = USD;
+    }
+    const last = tc.rowCount;
+    const tot = tc.addRow(["Total", null, costs[p].people, costs[p].seatMonths]);
+    const sums: [number, number][] = [[7, sumOf(costs[p].roles, "seatMin")], [8, sumOf(costs[p].roles, "seatMax")], [9, sumOf(costs[p].roles, "usageMin")], [10, sumOf(costs[p].roles, "usageMax")], [11, costs[p].min], [12, costs[p].max]];
+    for (const [c, result] of sums) {
+      const col = String.fromCharCode(64 + c);
+      tot.getCell(c).value = { formula: `SUM(${col}${first}:${col}${last})`, result };
+      tot.getCell(c).numFmt = USD;
+    }
     boldRow(tot);
     for (const n of costs[p].notes) tc.addRow([n]).font = { italic: true, color: { argb: "FF52514E" } };
   }
   tc.addRow([]);
-  tc.addRow(["Token usage (Enterprise)"]).font = { bold: true };
+  tc.addRow(["Lookup: Claude Team seat types"]).font = { bold: true };
+  headerRow(tc, ["Role", "Seat type", "Annual billing (USD per person-month)", "Monthly billing (USD per person-month)"]);
+  for (const role of cfg.roles) {
+    const t = cfg.pricing.team.seatTypes[cfg.pricing.team.seatTypeByRole[role]];
+    const row = tc.addRow([role, t.name, t.annualPerMonth, t.monthlyPerMonth]);
+    [3, 4].forEach((c) => (row.getCell(c).numFmt = USD));
+  }
+  tc.addRow([]);
+  tc.addRow(["Lookup: Claude Individual and Enterprise seat prices"]).font = { bold: true };
+  headerRow(tc, ["Plan", "USD per person-month"]);
+  tc.addRow([`Individual min: ${cfg.pricing.individual.minPlan.name}`, cfg.pricing.individual.minPlan.perMonth]).getCell(2).numFmt = USD;
+  tc.addRow([`Individual max: ${cfg.pricing.individual.maxPlan.name}`, cfg.pricing.individual.maxPlan.perMonth]).getCell(2).numFmt = USD;
+  tc.addRow(["Enterprise seat", cfg.pricing.enterprise.seatPerMonth]).getCell(2).numFmt = USD;
+  tc.addRow([]);
+  tc.addRow(["Token usage (Enterprise): AI FTE-months × token rate × AI token usage"]).font = { bold: true };
   headerRow(tc, ["Role", "Rate min (USD/FTE-month)", "Rate max (USD/FTE-month)", "FTE-months", "AI token usage", "Cost min (USD)", "Cost max (USD)"]);
   for (const r of res.roles) {
     const row = tc.addRow([r.role, r.rateMin, r.rateMax, r.fteMonths, r.aiUsage, r.tokenCostMin, r.tokenCostMax]);

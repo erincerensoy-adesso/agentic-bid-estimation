@@ -119,13 +119,29 @@ exactly when Q1 is "None".
 The system SHALL show the AI cost under three Claude plans and let the operator choose the one that drives the headline
 cost, the role table and the report summary: Enterprise (seat fee plus token usage at the per-role token rates), Team
 (Standard or Premium seat per role; annual billing as minimum, monthly as maximum) and Individual (everyone on Max as
-minimum, everyone on Ultra / Max 20x as maximum). Seats per resource line are the line's peak AI FTE rounded up to whole
-people, paid in whole months for the weeks the line is active on the AI timeline. Plan prices live in the config.
+minimum, everyone on Ultra / Max 20x as maximum). Plan prices live in the config.
+
+Seats SHALL be counted per role, not per resource line: the AI FTE of a role's lines is summed week by week, the AI
+timeline is cut into billing months of `weeksPerMonth` weeks, and in each month the role needs its highest weekly AI FTE
+rounded up to whole people. Seat person-months are those monthly numbers summed.
+
+For the chosen plan the system SHALL show how the cost is calculated: per role the people per billing month, peak
+people, seat person-months, the looked-up price, the seat cost and, for Enterprise, AI FTE-months × token rate × AI
+token usage; and the lookup table of prices and rates the plan uses.
+
+#### Scenario: Lines of one role share people
+- **WHEN** a role has three lines at 0.65, 0.65 and 1.36 AI FTE in the same weeks
+- **THEN** the role needs 3 people, not the 4 that rounding each line up would give
 
 #### Scenario: Team plan
-- **WHEN** the operator chooses the Team plan for the worked example (14 people, 28 seat-months; 10 Standard, 18 Premium)
-- **THEN** the AI cost is USD 2,000 (annual billing) to USD 2,500 (monthly billing)
+- **WHEN** the operator chooses the Team plan for the worked example (13 people, 26 seat person-months; 10 Standard, 16 Premium)
+- **THEN** the AI cost is USD 1,800 (annual billing) to USD 2,250 (monthly billing)
+
+#### Scenario: Checking the calculation
+- **WHEN** the operator selects a plan
+- **THEN** the calculation table and that plan's lookup table are shown below the plan cards
 
 #### Scenario: Report
 - **WHEN** the Excel report is downloaded
-- **THEN** its AI Cost sheet compares all three plans with a per-role breakdown, and the Summary names the chosen plan
+- **THEN** its AI Cost sheet compares all three plans with a per-role breakdown (people per month, seat person-months,
+  price, and seat and total cost as Excel formulas) and the lookup tables, and the Summary names the chosen plan
