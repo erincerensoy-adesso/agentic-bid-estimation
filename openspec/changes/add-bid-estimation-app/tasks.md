@@ -8,6 +8,7 @@
 - [x] 1.7 Unit tests: worked example, boundary checks, overrides, parser, report
 - [x] 1.8 README with stack and reason
 - [x] 1.12 AI cost by Claude plan (Enterprise, Team, Individual)
+- [x] 1.16 Delivery Manager and Scrum Master follow the project length instead of setting the AI duration
 - [x] 1.15 Pool seats per role per billing month; show the plan calculation and lookup tables
 - [x] 1.14 Per-section switch showing each question's effect on role gain potential
 - [x] 1.13 Free-text bid context on Initials, used by the pre-fill and written to the report

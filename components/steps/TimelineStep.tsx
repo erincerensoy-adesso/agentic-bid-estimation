@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type Dispatch } from "react";
-import { activeRange, baselinePD } from "@/lib/calc";
+import { activeRange, baselinePD, followsProject } from "@/lib/calc";
 import { config } from "@/lib/config";
 import { fmtPD } from "@/lib/format";
 import { proposeRole } from "@/lib/roleMapping";
@@ -195,7 +195,11 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
         <div className="panel-head">
           <div className="panel-title" style={{ marginBottom: 0 }}>
             <h2 id="lines-h">Resource lines</h2>
-            <p>A line with more than 1 FTE shares one capability. If the people on a line differ, split it in Excel and upload again.</p>
+            <p>
+              A line with more than 1 FTE shares one capability. If the people on a line differ, split it in Excel and upload again.
+              Lines that <strong>follow the project length</strong> (Delivery Manager, Scrum Master by default) keep their staffing
+              and do not set the AI duration.
+            </p>
           </div>
           <div className="bulk">
             <span className="side-text">Set all lines to</span>
@@ -241,6 +245,14 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
                       <span className="line-sub">
                         {!l.role ? "No match in the title: choose a role" : l.role === proposed ? "Auto-mapped from title" : "Set by you"}
                       </span>
+                      <label className="follows" title="Level of effort: runs as long as the project, keeps its baseline staffing and does not set the AI duration.">
+                        <input
+                          type="checkbox"
+                          checked={followsProject(l, config)}
+                          onChange={(e) => dispatch({ type: "setLineFollowsProject", lineId: l.id, follows: e.target.checked })}
+                        />
+                        Follows project length
+                      </label>
                     </td>
                     <td>
                       <div className={`seg ${!l.capability ? "open" : ""}`} role="radiogroup" aria-label={`Person capability for ${label}`}>

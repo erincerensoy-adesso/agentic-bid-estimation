@@ -70,6 +70,8 @@ export async function buildReport(
     ["Overall gain", res.totals.overallGain, GAIN],
     ["Baseline weeks", t.baselineWeeks],
     ["AI weeks", t.aiWeeks],
+    ["AI duration set by", (() => { const l = res.lines.find((x) => x.line.id === t.slowestLineId); return l ? `${l.line.title} (${l.role}) at ${l.appliedGain.toFixed(2)}x` : ""; })()],
+    ["Follow the project length", res.lines.filter((l) => l.followsProject).map((l) => l.line.title).join(", ") || "None"],
     ["Claude plan", costs[plan].label],
     ["AI cost min (USD)", costs[plan].min, USD],
     ["AI cost max (USD)", costs[plan].max, USD],
@@ -126,10 +128,10 @@ export async function buildReport(
 
   // Resource Lines
   const rl = wb.addWorksheet("Resource Lines");
-  widths(rl, [16, 18, 22, 18, 14, 12, 12, 12, 12]);
-  headerRow(rl, ["Tech Domain", "Name", "Title", "Role", "Capability", "Baseline PD", "Active weeks", "Gain", "Adjusted PD"]);
+  widths(rl, [16, 18, 22, 18, 14, 12, 12, 12, 12, 22]);
+  headerRow(rl, ["Tech Domain", "Name", "Title", "Role", "Capability", "Baseline PD", "Active weeks", "Gain", "Adjusted PD", "Follows project length"]);
   for (const l of res.lines) {
-    rl.addRow([l.line.techDomain, l.line.name, l.line.title, l.role, l.capability, l.baselinePD, l.activeWeeks, l.appliedGain, l.adjustedPD]);
+    rl.addRow([l.line.techDomain, l.line.name, l.line.title, l.role, l.capability, l.baselinePD, l.activeWeeks, l.appliedGain, l.adjustedPD, l.followsProject ? "Yes" : "No"]);
   }
   boldRow(rl.addRow(["Total", null, null, null, null, res.totals.baselinePD, null, res.totals.overallGain, res.totals.adjustedPD]));
   rl.getColumn(6).numFmt = PD;

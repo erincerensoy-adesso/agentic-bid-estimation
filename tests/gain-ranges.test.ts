@@ -52,7 +52,9 @@ describe("per-role gain ranges (config)", () => {
     config.survey.forEach((q) => (answers[q.id as QuestionId] = { level: 1, source: "operator" }));
     const res = calculate({ timeline, allowedModelIds: ["gpt-5.2"], allowedHarnessIds: ["aifactory-claude-code"], answers, overrides: {} }, config, modelCatalog);
     expect(res.ready).toBe(true);
-    for (const r of res.roles) expect(r.appliedGain).toBeCloseTo(config.gainRanges[r.role].floor, 12);
+    for (const r of res.roles) if (!r.followsProject) expect(r.appliedGain).toBeCloseTo(config.gainRanges[r.role].floor, 12);
+    // The Delivery Manager follows the project length: staffed as in the baseline for the whole (unchanged) plan.
+    expect(res.roles.find((r) => r.role === "Delivery Manager")!.followsProject).toBe(true);
     expect(complexityScore("Dev", answers, config)).toBeCloseTo(1 / 3, 12);
   });
 });

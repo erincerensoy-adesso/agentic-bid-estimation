@@ -39,7 +39,8 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
 
   // What limits the AI duration, and what the next bottleneck would allow.
   const slowest = result.lines.find((l) => l.line.id === t.slowestLineId)!;
-  const others = result.lines.filter((l) => l.activeWeeks > 0 && l.appliedGain > t.slowestGain + 1e-9);
+  const others = result.lines.filter((l) => l.activeWeeks > 0 && !l.followsProject && l.appliedGain > t.slowestGain + 1e-9);
+  const followers = result.lines.filter((l) => l.followsProject && l.activeWeeks > 0);
   const next = others.length ? others.reduce((a, b) => (b.appliedGain < a.appliedGain ? b : a)) : null;
   const weeksWithoutSlowest = next ? Math.ceil(t.baselineWeeks / next.appliedGain - 1e-9) : null;
 
@@ -84,10 +85,16 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
           <circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8h.01" />
         </svg>
         <p>
-          The AI duration is set by the slowest line,{" "}
+          The AI duration is set by the slowest delivery line,{" "}
           <strong>{slowest.line.techDomain} · {slowest.line.title} at {fmtGain(slowest.appliedGain)}</strong>.
           {next && weeksWithoutSlowest != null && weeksWithoutSlowest < t.aiWeeks && (
             <> Without it, the next slowest line ({next.line.techDomain} · {next.line.title} at {fmtGain(next.appliedGain)}) would allow about {weeksWithoutSlowest} weeks.</>
+          )}
+          {followers.length > 0 && (
+            <>
+              {" "}{followers.map((l) => l.line.title).join(", ")} {followers.length === 1 ? "follows" : "follow"} the project length: baseline
+              staffing for the {t.aiWeeks} AI weeks, without setting them.
+            </>
           )}
         </p>
       </div>
@@ -164,6 +171,12 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
                   <td className="num">{fmtPD(r.baselinePD)}</td>
                   <td className="num muted-num">{fmt3(r.complexity)}</td>
                   <td>
+                    {r.followsProject ? (
+                      <div className="gain-cell">
+                        <output>{fmtGain(r.appliedGain)}</output>
+                        <span className="hint">Follows project length: baseline staffing for the AI duration</span>
+                      </div>
+                    ) : (
                     <div className="gain-cell">
                       <input
                         type="range"
@@ -186,7 +199,13 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
                           AI use {Math.round(r.aiUsage * 100)}%
                         </span>
                       )}
+                      {result.lines.some((l) => l.role === r.role && l.followsProject) && (
+                        <span className="hint">
+                          {result.lines.filter((l) => l.role === r.role && l.followsProject).map((l) => l.line.title).join(", ")} follows project length
+                        </span>
+                      )}
                     </div>
+                    )}
                   </td>
                   <td className="num">{fmtPD(r.adjustedPD)}</td>
                   <td className="num">{fmtPD(r.pdSaved)}</td>
@@ -299,7 +318,7 @@ function Gantt({ result }: { result: CalcResult }) {
             <div className="g-row" role="row" key={l.line.id}>
               <span className="g-label" role="rowheader">
                 <span className="g-title">{l.line.title}</span>
-                <span className="g-sub">{l.line.techDomain}{l.capability === "AI Adaptive" ? " · AI Adaptive" : ""} · {fmtGain(l.appliedGain)}</span>
+                <span className="g-sub">{l.line.techDomain}{l.capability === "AI Adaptive" ? " · AI Adaptive" : ""} · {l.followsProject ? "follows project length" : fmtGain(l.appliedGain)}</span>
               </span>
               <span className="g-track" role="cell" aria-label={label}>
                 <span className="g-scale">

@@ -18,6 +18,8 @@ export interface ResourceLine {
   capability: Capability | null;
   /** FTE per baseline week, in column order (W1..Wn). */
   fte: number[];
+  /** Set by the operator: the line runs as long as the project (level of effort). Unset = decided by the config rule. */
+  followsProject?: boolean;
 }
 
 export interface Timeline {
@@ -132,6 +134,8 @@ export interface EstimationConfig {
   tokenRates: Record<Role, { min: number; max: number }>;
   pricing: PricingConfig;
   roleMapping: RoleMappingRule[];
+  /** Level-of-effort lines that follow the project length instead of setting it. */
+  followsProject: { roles: Role[]; titleContains: string[] };
   survey: SurveyQuestion[];
   /** Sections the survey is shown in; every question appears in exactly one. */
   surveyGroups: { name: string; questions: QuestionId[] }[];

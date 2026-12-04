@@ -71,6 +71,11 @@
     "DevOps": null,
     "Delivery Manager": null
   },
+  "followsProject": {
+    "_comment": "Level-of-effort lines: they run as long as the project and do not set the AI duration. They keep their baseline staffing for the shorter AI plan. Matched by role or by words in the line title; the operator can change it per line.",
+    "roles": [ "Delivery Manager" ],
+    "titleContains": [ "delivery manager", "scrum master", "project manager", "program manager", "programme manager" ]
+  },
   "roleMapping": [
     {
       "role": "DevOps",

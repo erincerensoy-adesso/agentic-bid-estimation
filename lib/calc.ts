@@ -35,9 +35,26 @@ export interface LineResult {
   start: number;
   end: number;
   E: number;
+  /**
+   * Level of effort: runs as long as the project, does not set the AI duration, and keeps its baseline staffing
+   * for the shorter AI plan. Its gains are the effective gain (baseline PD / AI PD), not from the survey.
+   */
+  followsProject: boolean;
+  /** Gain from complexity and enablement, before the line follows the project length. */
+  modelGain: number;
   computedGain: number;
   appliedGain: number;
   adjustedPD: number;
+}
+
+/** Whether a line follows the project length: the operator's choice, or else the config rule. */
+export function followsProject(line: Pick<ResourceLine, "role" | "title" | "followsProject">, cfg: EstimationConfig): boolean {
+  if (typeof line.followsProject === "boolean") return line.followsProject;
+  const rule = cfg.followsProject;
+  if (!rule) return false;
+  if (line.role && rule.roles.includes(line.role)) return true;
+  const title = line.title.toLowerCase();
+  return rule.titleContains.some((w) => title.includes(w.toLowerCase()));
 }
 
 export interface RoleResult {
@@ -48,6 +65,8 @@ export interface RoleResult {
   computedGain: number;
   appliedGain: number;
   overridden: boolean;
+  /** Every line of the role follows the project length, so its gain cannot be overridden. */
+  followsProject: boolean;
   adjustedPD: number;
   pdSaved: number;
   fteMonths: number;
@@ -276,7 +295,8 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
     const fteSum = line.fte.reduce((a, b) => a + (b || 0), 0);
     const E = mie.M * H * cfg.personFactors[capability];
     const computedGain = lineGain(potential[role], E, role, cfg);
-    const override = input.overrides[role];
+    const follows = followsProject(line, cfg);
+    const override = follows ? undefined : input.overrides[role];
     const appliedGain = override ?? computedGain;
     return {
       line,
@@ -288,11 +308,29 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
       start,
       end,
       E,
+      followsProject: follows,
+      modelGain: computedGain,
       computedGain,
       appliedGain,
       adjustedPD: pd / appliedGain,
     };
   });
+
+  // The AI duration comes from the delivery lines; level-of-effort lines are then staffed as in the baseline
+  // for their (shorter) span on the AI plan.
+  const aiTimeline = computeAiTimeline(lines, cfg);
+  if (aiTimeline) {
+    for (const l of lines) {
+      if (!l.followsProject || l.activeWeeks === 0) continue;
+      const a = aiTimeline.lines.find((x) => x.lineId === l.line.id)!;
+      const span = l.end - l.start;
+      l.adjustedPD = l.baselinePD * Math.min(1, a.weeks / span);
+      const g = l.adjustedPD > EPS ? l.baselinePD / l.adjustedPD : 1;
+      l.computedGain = l.appliedGain = g;
+      a.adjustedPD = l.adjustedPD;
+      a.fte = l.adjustedPD / (a.weeks * cfg.aiWeekWorkingDays);
+    }
+  }
 
   const roles: RoleResult[] = [];
   for (const role of cfg.roles) {
@@ -302,11 +340,18 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
     const computedAdj = rl.reduce((a, l) => a + l.baselinePD / l.computedGain, 0);
     const adj = rl.reduce((a, l) => a + l.adjustedPD, 0);
     const computedGain = computedAdj > EPS ? bpd / computedAdj : lineGain(potential[role], 0, role, cfg);
-    const override = input.overrides[role];
+    const allFollow = rl.every((l) => l.followsProject);
+    const override = allFollow ? undefined : input.overrides[role];
     const appliedGain = override ?? computedGain;
     const fteMonths = adj / cfg.pdPerMonth;
     const rate = cfg.tokenRates[role];
-    const usage = aiUsage(appliedGain, computedGain);
+    // An override only changes the delivery lines, so only their token use scales with it.
+    const dl = rl.filter((l) => !l.followsProject);
+    const dBase = dl.reduce((a, l) => a + l.baselinePD, 0);
+    const dComputedAdj = dl.reduce((a, l) => a + l.baselinePD / l.modelGain, 0);
+    const dAdj = dl.reduce((a, l) => a + l.adjustedPD, 0);
+    const dUsage = override != null && dComputedAdj > EPS ? aiUsage(override, dBase / dComputedAdj) : 1;
+    const usage = adj > EPS ? (dAdj * dUsage + (adj - dAdj)) / adj : 1;
     roles.push({
       role,
       baselinePD: bpd,
@@ -315,6 +360,7 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
       computedGain,
       appliedGain,
       overridden: override != null,
+      followsProject: allFollow,
       adjustedPD: adj,
       pdSaved: bpd - adj,
       fteMonths,
@@ -337,20 +383,24 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
   totals.pdSaved = totals.baselinePD - totals.adjustedPD;
   totals.overallGain = totals.adjustedPD > EPS ? totals.baselinePD / totals.adjustedPD : 0;
 
-  const aiTimeline = computeAiTimeline(lines, cfg);
   const costs = aiTimeline ? computePlanCosts(lines, roles, aiTimeline, cfg) : null;
   return { ...base, lines, roles, totals, aiTimeline, costs };
 }
 
-/** Spec 6.7: compress the plan until the slowest line works at its baseline staffing. */
+/**
+ * Spec 6.7: compress the plan until the slowest delivery line works at its baseline staffing.
+ * Lines that follow the project length (level of effort) do not set the duration.
+ */
 export function computeAiTimeline(lines: LineResult[], cfg: EstimationConfig): AiTimeline | null {
   const active = lines.filter((l) => l.activeWeeks > 0);
   if (active.length === 0) return null;
   const projectStart = Math.min(...active.map((l) => l.start));
   const projectEnd = Math.max(...active.map((l) => l.end));
   const N = projectEnd - projectStart;
-  let slowest = active[0];
-  for (const l of active) if (l.appliedGain < slowest.appliedGain) slowest = l;
+  const delivery = active.filter((l) => !l.followsProject);
+  const pool = delivery.length ? delivery : active;
+  let slowest = pool[0];
+  for (const l of pool) if (l.appliedGain < slowest.appliedGain) slowest = l;
   const gMin = slowest.appliedGain;
   // Guard against floating-point noise pushing an exact ratio over an integer (e.g. 28 / 3.5).
   const N_ai = Math.max(1, Math.ceil(N / gMin - EPS));

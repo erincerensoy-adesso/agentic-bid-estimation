@@ -6,7 +6,7 @@ import { calculate, NO_MODEL_WARNING } from "../lib/calc";
 import { config, modelCatalog } from "../lib/config";
 import { proposeRole } from "../lib/roleMapping";
 import { parseTimeline, TimelineParseError } from "../lib/timelineParser";
-import type { CalcInput, EstimationConfig, Level, QuestionId, Role, Timeline } from "../lib/types";
+import type { CalcInput, Capability, EstimationConfig, Level, QuestionId, Role, Timeline } from "../lib/types";
 
 /**
  * The spec's worked example (section 11) and boundary checks assume one gain range for every role:
@@ -15,6 +15,8 @@ import type { CalcInput, EstimationConfig, Level, QuestionId, Role, Timeline } f
  */
 const specCfg: EstimationConfig = {
   ...config,
+  // The spec's worked example predates level-of-effort lines: every line sets the AI duration.
+  followsProject: { roles: [], titleContains: [] },
   gainRanges: Object.fromEntries(config.roles.map((r) => [r, { floor: 1.5, minPotential: 2, maxGain: 10 }])) as EstimationConfig["gainRanges"],
 };
 
@@ -375,5 +377,69 @@ describe("seat pooling per role", () => {
     expect(dev.people).toBe(2);
     expect(dev.seatMonths).toBe(4);
     expect(seats.find((s) => s.role === "QA")!.monthly).toEqual([0, 0, 1]);
+  });
+});
+
+describe("lines that follow the project length (level of effort)", () => {
+  // 10 baseline weeks; the Delivery Manager and Scrum Master run the whole project, Dev and QA deliver.
+  function lofInput(overrides: CalcInput["overrides"] = {}, dmFollows?: boolean): CalcInput {
+    const line = (id: string, title: string, role: Role) => ({
+      id, row: 4, techDomain: "", name: "", title, role, capability: "AI Native" as Capability, fte: new Array(10).fill(1),
+      ...(id === "dm" && dmFollows != null ? { followsProject: dmFollows } : {}),
+    });
+    return {
+      timeline: { fileName: "t.xlsx", workingDays: new Array(10).fill(5), warnings: [], lines: [
+        line("dm", "Delivery Manager", "Delivery Manager"),
+        line("sm", "Scrum Master", "RE"),
+        line("dev", "Developer", "Dev"),
+        line("qa", "QA Engineer", "QA"),
+      ] },
+      allowedModelIds: ["claude-opus-5"],
+      allowedHarnessIds: ["aifactory-claude-code"],
+      answers: answersAll([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]),
+      overrides,
+    };
+  }
+
+  it("matches the Delivery Manager by role and the Scrum Master by title", () => {
+    const res = calculate(lofInput(), config, modelCatalog);
+    const f = Object.fromEntries(res.lines.map((l) => [l.line.id, l.followsProject]));
+    expect(f).toEqual({ dm: true, sm: true, dev: false, qa: false });
+  });
+
+  it("sets the AI duration from the slowest delivery line, not the level-of-effort lines", () => {
+    const res = calculate(lofInput(), config, modelCatalog);
+    const dev = res.lines.find((l) => l.line.id === "dev")!;
+    const qa = res.lines.find((l) => l.line.id === "qa")!;
+    const slowest = Math.min(dev.appliedGain, qa.appliedGain);
+    expect(res.aiTimeline!.aiWeeks).toBe(Math.ceil(10 / slowest - 1e-9));
+    expect(res.lines.find((l) => l.line.id === res.aiTimeline!.slowestLineId)!.followsProject).toBe(false);
+  });
+
+  it("keeps level-of-effort lines at their baseline staffing for the AI duration", () => {
+    const res = calculate(lofInput(), config, modelCatalog);
+    const weeks = res.aiTimeline!.aiWeeks;
+    for (const id of ["dm", "sm"]) {
+      const l = res.lines.find((x) => x.line.id === id)!;
+      expect(l.adjustedPD).toBeCloseTo(50 * (weeks / 10), 9); // 1 FTE x 5 days x AI weeks
+      expect(res.aiTimeline!.lines.find((x) => x.lineId === id)!.fte).toBeCloseTo(1, 9);
+    }
+    expect(res.roles.find((r) => r.role === "Delivery Manager")!.followsProject).toBe(true);
+    expect(res.roles.find((r) => r.role === "RE")!.followsProject).toBe(true);
+  });
+
+  it("ignores gain overrides on level-of-effort lines", () => {
+    const a = calculate(lofInput(), config, modelCatalog);
+    const b = calculate(lofInput({ "Delivery Manager": 1.0 }), config, modelCatalog);
+    expect(b.lines.find((l) => l.line.id === "dm")!.adjustedPD).toBeCloseTo(a.lines.find((l) => l.line.id === "dm")!.adjustedPD, 9);
+    expect(b.roles.find((r) => r.role === "Delivery Manager")!.overridden).toBe(false);
+  });
+
+  it("lets the operator switch it off, so the line sets the duration again", () => {
+    const res = calculate(lofInput({}, false), config, modelCatalog);
+    const dm = res.lines.find((l) => l.line.id === "dm")!;
+    expect(dm.followsProject).toBe(false);
+    expect(res.aiTimeline!.slowestLineId).toBe("dm");
+    expect(res.aiTimeline!.aiWeeks).toBe(Math.ceil(10 / dm.appliedGain - 1e-9));
   });
 });

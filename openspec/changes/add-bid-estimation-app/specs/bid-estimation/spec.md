@@ -63,6 +63,21 @@ continue manually if the call fails.
 - **WHEN** no API key is configured or the call fails
 - **THEN** the survey stays empty with a notice and the flow continues
 
+### Requirement: Lines that follow the project length
+Level-of-effort lines SHALL follow the project length instead of setting it. A line follows the project length when the
+operator says so in Staffing & Skills, or else by the config rule (role Delivery Manager, or a title containing "scrum
+master", "delivery manager", "project manager" or "program manager"). The AI duration SHALL be set by the slowest line
+that does not follow the project length. A line that follows it SHALL keep its baseline staffing for its span on the AI
+plan (AI PD = baseline PD × AI span ÷ baseline span); gain overrides do not apply to it.
+
+#### Scenario: Delivery Manager no longer sets the duration
+- **WHEN** the Delivery Manager has the lowest gain (1.31x) and the slowest delivery line is at 1.69x on an 82-week plan
+- **THEN** the AI plan is 49 weeks, and the Delivery Manager is staffed as in the baseline for those 49 weeks
+
+#### Scenario: Operator switches it off
+- **WHEN** the operator unticks "Follows project length" on a line
+- **THEN** that line is treated as a delivery line again and can set the AI duration
+
 ### Requirement: Question effect on roles
 Each Domain Complexity section SHALL have a "Show effect on roles" switch, off by default. When on, every question in
 the section SHALL show, per role, the question's weight and share of the role's complexity, and the role's gain
