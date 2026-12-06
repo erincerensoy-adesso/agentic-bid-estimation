@@ -100,10 +100,13 @@ export interface GainRange {
 
 export type PricingPlan = "enterprise" | "team" | "individual";
 export type TeamSeatType = "standard" | "premium";
-export type IndividualPlan = "max5x" | "max20x";
+export type IndividualPlan = "pro" | "max" | "ultra";
+export type Billing = "monthly" | "annual";
 
 export interface PricingConfig {
   weeksPerMonth: number;
+  /** Starting value of the billing choice; it applies to Team and Individual. */
+  defaultBilling: Billing;
   enterprise: { label: string; seatPerMonth: number; minSeats: number; note: string };
   team: {
     label: string;
@@ -115,7 +118,7 @@ export interface PricingConfig {
   };
   individual: {
     label: string;
-    plans: Record<IndividualPlan, { name: string; perMonth: number }>;
+    plans: Record<IndividualPlan, { name: string; annualPerMonth: number; monthlyPerMonth: number }>;
     planByRole: Record<Role, IndividualPlan>;
     note: string;
   };
@@ -158,6 +161,8 @@ export interface CalcInput {
   overrides: Partial<Record<Role, number>>;
   /** Roles the operator left out of the agentic process: their lines get no AI effort, seats or tokens. */
   droppedRoles?: Role[];
+  /** Annual or monthly prices for Team and Individual (all roles). Absent = pricing.defaultBilling. */
+  billing?: Billing;
 }
 
 /** Privacy and governance comparison of the Claude plans (config/plan-comparison.json). */

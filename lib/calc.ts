@@ -401,7 +401,7 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
     .filter((l) => dropped.includes(l.role as Role))
     .reduce((a, l) => a + baselinePD(l.fte, timeline.workingDays), 0);
 
-  const costs = aiTimeline ? computePlanCosts(lines, roles, aiTimeline, cfg) : null;
+  const costs = aiTimeline ? computePlanCosts(lines, roles, aiTimeline, cfg, input.billing) : null;
   return { ...base, lines, roles, totals, aiTimeline, costs };
 }
 

@@ -46,7 +46,7 @@
       ]
     },
     "individual": {
-      "covers": "Claude Free, Pro and Max",
+      "covers": "Claude Free, Pro, Max and Ultra",
       "bestFor": "Personal use with no customer or confidential data.",
       "pros": [
         "Not used for model training unless the user turns it on, the chat is flagged for safety review, or the user joins a program like Trusted Tester",

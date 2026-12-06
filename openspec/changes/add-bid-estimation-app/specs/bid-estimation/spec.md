@@ -133,14 +133,16 @@ exactly when Q1 is "None".
 ### Requirement: AI cost by Claude plan
 The system SHALL show the AI cost under three Claude plans and let the operator choose the one that drives the headline
 cost, the role table and the report summary: Enterprise (seat fee plus token usage at one token rate per role), Team
-(Standard or Premium seat per role; annual billing as minimum, monthly as maximum) and Individual (one subscription per
-role from a lookup table: Max 5x at USD 100 by default, Max 20x at USD 200 for Architect and Dev). Plan prices, the
+(Standard seat for Delivery Manager and UX-UI, Premium for the other roles) and Individual (one subscription per role
+from a lookup table: Pro for Delivery Manager, Ultra for Architect and Dev, Max for the other roles). An "Annual
+billing" checkbox SHALL switch Team and Individual between annual and monthly prices for every role at once (default
+from `pricing.defaultBilling`, monthly); Enterprise has one seat price. Plan prices, the
 token rates and the plan per role live in `config/token-costs.json`.
 
 The token cost SHALL be one estimate (AI FTE-months × token rate × AI token usage), shown with a safety range of that
-estimate ∓ `tokenCostMargin` (20%). Enterprise and Individual therefore show one figure; Team keeps its billing range.
-To be safe, the plan card and the headline SHALL also show a ±20% safety range for Individual, although its price is
-fixed (USD 4,600 shows USD 3,680 – 5,520).
+estimate ∓ `tokenCostMargin` (20%). Every plan therefore shows one figure. To be safe, the plan cards and the headline
+SHALL show a ±20% safety range for every plan, although Team and Individual prices are fixed (USD 4,600 shows
+USD 3,680 – 5,520).
 
 The cost tables SHALL have one row per staffing line, in the order of Staffing & Skills, labelled by the line's role
 (the line title is shown small to tell lines of the same role apart); lines of dropped roles are left out. Seats SHALL
@@ -157,17 +159,17 @@ panel keeps no other explanation, notes or lookup tables; prices and rates are i
 - **THEN** each plan's calculation table has the same 7 rows in the same order
 
 #### Scenario: Team plan
-- **WHEN** the operator chooses the Team plan for the worked example (14 people, 28 seat person-months; 10 Standard, 18 Premium)
-- **THEN** the AI cost is USD 2,000 (annual billing) to USD 2,500 (monthly billing)
+- **WHEN** the operator chooses the Team plan for the worked example (28 seat person-months; 6 Standard, 22 Premium)
+- **THEN** the AI cost is USD 2,900 at monthly billing, and USD 2,320 with "Annual billing" ticked
 
 #### Scenario: Role without lines
 - **WHEN** the baseline has no Architect line
 - **THEN** no plan's calculation table shows Architect
 
 #### Scenario: Individual plan per role
-- **WHEN** the operator chooses Individual for the worked example (Architect 4 and Dev 8 seat person-months; 16 for the
-  other roles)
-- **THEN** the AI cost is exactly USD 4,000 (12 × 200 + 16 × 100)
+- **WHEN** the operator chooses Individual for the worked example (Delivery Manager 2, Architect and Dev 12, the other
+  roles 14 seat person-months)
+- **THEN** the AI cost is exactly USD 3,840 at monthly billing (2 × 20 + 14 × 100 + 12 × 200), and USD 3,834 annual
 
 #### Scenario: Token cost safety range
 - **WHEN** a role's token cost estimate is USD 1,000

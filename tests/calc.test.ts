@@ -310,33 +310,40 @@ describe("AI cost by Claude plan (worked example: 8 AI weeks)", () => {
     expect(Math.round(costs!.enterprise.estimate!)).toBe(26178);
   });
 
-  it("Team uses Standard seats for DM, RE, UX-UI and Premium for the rest; annual (min) to monthly (max)", () => {
-    // Standard: DM 2 + RE 4 + UX-UI 4 = 10 seat-months; Premium: QA 4 + Architect 4 + Dev 8 + DevOps 2 = 18.
+  it("Team uses Standard seats for DM and UX-UI and Premium for the rest, one figure at monthly billing", () => {
+    // Standard: DM 2 + UX-UI 4 = 6 seat-months; Premium: RE 4 + QA 4 + Architect 4 + Dev 8 + DevOps 2 = 22.
     const { costs } = calculate(workedExample(), specCfg, modelCatalog);
-    expect(costs!.team.min).toBe(10 * 20 + 18 * 100);
-    expect(costs!.team.max).toBe(10 * 25 + 18 * 125);
-    expect(costs!.team.rows.find((r) => r.role === "Dev")!.detail).toMatch(/Premium/);
+    expect(costs!.team.estimate).toBe(6 * 25 + 22 * 125);
+    expect(costs!.team.min).toBe(costs!.team.max);
+    expect(costs!.team.rows.find((r) => r.role === "RE")!.detail).toMatch(/Premium/);
+    expect(costs!.team.rows.find((r) => r.role === "UX-UI")!.detail).toMatch(/Standard/);
   });
 
-  it("Individual = Max 20x ($200) for Architect and Dev, Max 5x ($100) for the other roles: one exact figure", () => {
-    // Max 20x: Architect 4 + Dev 8 = 12 seat-months; Max 5x: DM 2 + RE 4 + QA 4 + UX-UI 4 + DevOps 2 = 16.
+  it("Individual = Pro for DM, Ultra for Architect and Dev, Max for the other roles: one exact figure", () => {
+    // Pro: DM 2 × $20; Max: RE 4 + QA 4 + UX-UI 4 + DevOps 2 = 14 × $100; Ultra: Architect 4 + Dev 8 = 12 × $200.
     const { costs } = calculate(workedExample(), specCfg, modelCatalog);
-    expect(costs!.individual.estimate).toBe(12 * 200 + 16 * 100);
+    expect(costs!.individual.estimate).toBe(2 * 20 + 14 * 100 + 12 * 200);
     expect(costs!.individual.min).toBe(costs!.individual.max);
-    expect(costs!.individual.rows.find((r) => r.role === "Dev")!.detail).toBe("Max 20x");
-    expect(costs!.individual.rows.find((r) => r.role === "QA")!.detail).toBe("Max 5x");
+    expect(costs!.individual.rows.find((r) => r.role === "Delivery Manager")!.detail).toBe("Pro");
+    expect(costs!.individual.rows.find((r) => r.role === "Dev")!.detail).toBe("Ultra");
+    expect(costs!.individual.rows.find((r) => r.role === "QA")!.detail).toBe("Max");
   });
 
-  it("shows a ±20% safety range around the single figure, Individual included", async () => {
+  it("annual billing uses the annual prices for every role in Team and Individual, and leaves Enterprise alone", () => {
+    const monthly = calculate(workedExample(), specCfg, modelCatalog).costs!;
+    const annual = calculate({ ...workedExample(), billing: "annual" }, specCfg, modelCatalog).costs!;
+    expect(annual.team.estimate).toBe(6 * 20 + 22 * 100);
+    expect(annual.individual.estimate).toBe(2 * 17 + 14 * 100 + 12 * 200);
+    expect(annual.enterprise.estimate).toBe(monthly.enterprise.estimate);
+  });
+
+  it("shows a ±20% safety range around every plan's single figure", async () => {
     const { safetyRange } = await import("../lib/pricing");
     const { costs } = calculate(workedExample(), specCfg, modelCatalog);
-    expect(safetyRange(costs!.individual, specCfg)).toEqual({ min: 4000 * 0.8, max: 4000 * 1.2 });
+    expect(safetyRange(costs!.individual, specCfg).min).toBeCloseTo(3840 * 0.8, 9);
+    expect(safetyRange(costs!.individual, specCfg).max).toBeCloseTo(3840 * 1.2, 9);
+    expect(safetyRange(costs!.team, specCfg).min).toBeCloseTo(2900 * 0.8, 9);
     expect(safetyRange(costs!.enterprise, specCfg)).toEqual({ min: costs!.enterprise.min, max: costs!.enterprise.max });
-    expect(safetyRange(costs!.team, specCfg)).toBeNull();
-  });
-
-  it("Team keeps its billing range and has no single estimate", () => {
-    expect(calculate(workedExample(), specCfg, modelCatalog).costs!.team.estimate).toBeNull();
   });
 
   it("notes Enterprise's 20-seat minimum when the project uses fewer seats", () => {

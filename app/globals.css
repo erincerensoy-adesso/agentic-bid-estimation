@@ -581,3 +581,5 @@ input.sr-only:focus-visible + .dropzone { outline: 2px solid var(--brand); outli
 .results-part { display: flex; flex-direction: column; margin-top: 0.5rem; }
 .part-title { margin: 0 0 1.25rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--brand); font-size: 1.25rem; color: var(--ink); }
 .pc-part { margin: 0.5rem 0 0.75rem; font-size: 1rem; }
+.billing-toggle { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.875rem; color: var(--ink-2); cursor: pointer; min-height: 32px; }
+.billing-toggle input { margin: 0; width: 16px; height: 16px; }

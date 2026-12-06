@@ -14,8 +14,9 @@
     "share": 0.2
   },
   "pricing": {
-    "_comment": "Claude plan prices in USD, from claude.com/pricing (checked 17 November 2026; 'Price and plans are subject to change'). Seats are counted per role: in each billing month of weeksPerMonth weeks, a role needs its highest weekly AI FTE rounded up to whole people.",
+    "_comment": "Claude plan prices in USD, from claude.com/pricing (Individual plans checked 6 December 2026: Free, Pro, Max, Ultra; 'Price and plans are subject to change'). Seats are counted per staffing line: in each billing month of weeksPerMonth weeks, a line needs its highest weekly AI FTE rounded up to whole people. defaultBilling (monthly or annual) is the starting value of the Annual billing checkbox; it applies to Team and Individual.",
     "weeksPerMonth": 4,
+    "defaultBilling": "monthly",
     "enterprise": {
       "label": "Claude Enterprise (token based)",
       "seatPerMonth": 20,
@@ -40,37 +41,44 @@
       },
       "seatTypeByRole": {
         "Delivery Manager": "standard",
-        "RE": "standard",
         "UX-UI": "standard",
+        "RE": "premium",
         "Architect": "premium",
         "QA": "premium",
         "Dev": "premium",
         "DevOps": "premium"
       },
-      "note": "Min uses annual billing, max monthly billing. Seats have weekly usage limits; heavy agentic use can hit them."
+      "note": "Delivery Manager and UX-UI on Standard seats, every other role on Premium. Seats have weekly usage limits; heavy agentic use can hit them."
     },
     "individual": {
-      "label": "Claude Individual (Max 5x or 20x per role)",
+      "label": "Claude Individual (Pro, Max or Ultra per role)",
       "plans": {
-        "max5x": {
-          "name": "Max 5x",
-          "perMonth": 100
+        "pro": {
+          "name": "Pro",
+          "annualPerMonth": 17,
+          "monthlyPerMonth": 20
         },
-        "max20x": {
-          "name": "Max 20x",
-          "perMonth": 200
+        "max": {
+          "name": "Max",
+          "annualPerMonth": 100,
+          "monthlyPerMonth": 100
+        },
+        "ultra": {
+          "name": "Ultra",
+          "annualPerMonth": 200,
+          "monthlyPerMonth": 200
         }
       },
       "planByRole": {
-        "Delivery Manager": "max5x",
-        "RE": "max5x",
-        "UX-UI": "max5x",
-        "QA": "max5x",
-        "DevOps": "max5x",
-        "Architect": "max20x",
-        "Dev": "max20x"
+        "Delivery Manager": "pro",
+        "RE": "max",
+        "UX-UI": "max",
+        "QA": "max",
+        "DevOps": "max",
+        "Architect": "ultra",
+        "Dev": "ultra"
       },
-      "note": "Each role gets the plan in planByRole: Architect and Dev need the higher Max 20x usage, the other roles stay on Max 5x. Monthly billing only. Individual plans are bought per person."
+      "note": "Each role gets the plan in planByRole: Delivery Manager on Pro, Architect and Dev on Ultra (10x Pro usage every week, no 5-hour limit), the other roles on Max (5x Pro usage). Pro is USD 17 a month billed annually, USD 20 monthly; Max and Ultra are monthly prices. Individual plans are bought per person."
     }
   },
   "dayRates": {

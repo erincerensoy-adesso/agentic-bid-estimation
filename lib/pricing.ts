@@ -1,15 +1,15 @@
 /**
  * AI cost under three Claude plans (pure, no I/O):
  * - enterprise: seat fee plus token usage at the per-role token rate; min / max = the usage estimate ∓ the safety margin
- * - team: seat based, Standard or Premium seat per role; min = annual billing, max = monthly billing
- * - individual: one Max 5x or Max 20x subscription per person, chosen per role (planByRole)
+ * - team: seat based, Standard or Premium seat per role, at annual or monthly billing (one choice for all roles)
+ * - individual: one Pro, Max or Ultra subscription per person, chosen per role (planByRole), at the same billing
  *
  * One cost row per staffing line, in the staffing order, so the cost tables match Staffing & Skills.
  * The AI timeline is cut into billing months of `weeksPerMonth` weeks; in each month a line needs
  * ceil(its highest weekly AI FTE in that month) people. Seat person-months = the sum over months.
  */
 import type { AiTimeline, LineResult, RoleResult } from "./calc";
-import type { EstimationConfig, PricingPlan, Role } from "./types";
+import type { Billing, EstimationConfig, PricingPlan, Role } from "./types";
 
 /** One staffing line's cost under a plan. */
 export interface PlanRoleCost {
@@ -25,7 +25,7 @@ export interface PlanRoleCost {
   monthlyPeople: number[];
   /** AI-adjusted effort in FTE-months (what the token usage is based on). */
   fteMonths: number;
-  /** Looked-up price per seat person-month (min and max; equal except Team's annual / monthly billing). */
+  /** Looked-up price per seat person-month (min and max are equal; kept for the report's columns). */
   priceMin: number;
   priceMax: number;
   /** Enterprise token usage inputs. */
@@ -40,7 +40,7 @@ export interface PlanRoleCost {
   usageMax: number;
   min: number;
   max: number;
-  /** e.g. "Premium seat" for Team, "Max 20x" for Individual. */
+  /** e.g. "Premium seat" for Team, "Ultra" for Individual. */
   detail: string;
 }
 
@@ -53,14 +53,14 @@ export interface PlanCost {
   seatMonths: number;
   /** Billing months on the AI timeline. */
   months: number;
-  /** Single estimate where the plan has one (Enterprise, Individual); null for Team's billing range. */
-  estimate: number | null;
+  /** The plan's single figure: seats plus, for Enterprise, the token usage estimate. */
+  estimate: number;
   min: number;
   max: number;
   notes: string[];
 }
 
-export const PLANS: PricingPlan[] = ["enterprise", "team", "individual"];
+export const PLANS: PricingPlan[] = ["individual", "team", "enterprise"];
 
 const EPS = 1e-9;
 /** FTE just above a whole number from rounding (e.g. 2.000001) does not add a person. */
@@ -95,7 +95,9 @@ export function computePlanCosts(
   roles: RoleResult[],
   timeline: AiTimeline,
   cfg: EstimationConfig,
+  billing: Billing = cfg.pricing.defaultBilling,
 ): Record<PricingPlan, PlanCost> {
+  const price = (x: { annualPerMonth: number; monthlyPerMonth: number }) => (billing === "annual" ? x.annualPerMonth : x.monthlyPerMonth);
   const seats = lineSeats(lines, timeline, cfg);
   const margin = cfg.tokenCostMargin.share;
   const months = Math.ceil(timeline.aiWeeks / cfg.pricing.weeksPerMonth - EPS);
@@ -118,12 +120,11 @@ export function computePlanCosts(
         detail = "Enterprise seat + token usage";
       } else if (plan === "team") {
         const type = p.team.seatTypes[p.team.seatTypeByRole[r.role]];
-        priceMin = type.annualPerMonth;
-        priceMax = type.monthlyPerMonth;
+        priceMin = priceMax = price(type);
         detail = type.name;
       } else {
         const sub = p.individual.plans[p.individual.planByRole[r.role]];
-        priceMin = priceMax = sub.perMonth;
+        priceMin = priceMax = price(sub);
         detail = sub.name;
       }
       const seatMin = seatMonths * priceMin;
@@ -144,7 +145,7 @@ export function computePlanCosts(
       people: rs.reduce((a, r) => a + r.people, 0),
       seatMonths: rs.reduce((a, r) => a + r.seatMonths, 0),
       months,
-      estimate: plan === "team" ? null : rs.reduce((a, r) => a + r.seatMin + r.usage, 0),
+      estimate: rs.reduce((a, r) => a + r.seatMin + r.usage, 0),
       min: rs.reduce((a, r) => a + r.min, 0),
       max: rs.reduce((a, r) => a + r.max, 0),
       notes,
@@ -169,10 +170,9 @@ export function computePlanCosts(
 
 /**
  * The ±margin range shown next to a plan's single figure, to be safe. Enterprise: the estimate with its token usage
- * ∓ the margin. Individual: the fixed price ∓ the margin. Team has no single figure, so null.
+ * ∓ the margin. Team and Individual: the fixed seat price ∓ the margin.
  */
-export function safetyRange(c: PlanCost, cfg: EstimationConfig): { min: number; max: number } | null {
-  if (c.estimate == null) return null;
+export function safetyRange(c: PlanCost, cfg: EstimationConfig): { min: number; max: number } {
   if (c.plan === "enterprise") return { min: c.min, max: c.max };
   const m = cfg.tokenCostMargin.share;
   return { min: c.estimate * (1 - m), max: c.estimate * (1 + m) };

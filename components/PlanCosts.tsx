@@ -6,7 +6,7 @@ import { config as cfg } from "@/lib/config";
 import { fmtUSD } from "@/lib/format";
 import { PLANS, safetyRange } from "@/lib/pricing";
 import type { Action } from "@/lib/state";
-import type { PricingPlan } from "@/lib/types";
+import type { Billing, PricingPlan } from "@/lib/types";
 
 export const PLAN_SHORT: Record<PricingPlan, string> = {
   enterprise: "Enterprise",
@@ -26,19 +26,32 @@ const marginPct = Math.round(cfg.tokenCostMargin.share * 100);
 const PLAN_BASIS: Record<PricingPlan, string> = {
   enterprise: "Seat fee + token usage",
   team: "Standard and Premium seats",
-  individual: "Max 5x or Max 20x per role",
+  individual: "Pro, Max or Ultra per role",
 };
 
 /** Three selectable plan cards; the chosen plan drives the headline cost and the role table. */
-export function PlanCards({ result, plan, dispatch }: { result: CalcResult; plan: PricingPlan; dispatch: Dispatch<Action> }) {
+export function PlanCards({ result, plan, billing, dispatch }: {
+  result: CalcResult;
+  plan: PricingPlan;
+  billing: Billing;
+  dispatch: Dispatch<Action>;
+}) {
   const costs = result.costs;
   if (!costs) return null;
   const sel = costs[plan];
 
   return (
     <section className="panel" aria-labelledby="plans-h">
-      <div className="panel-title">
+      <div className="panel-head">
         <h2 id="plans-h">AI cost by Claude plan</h2>
+        <label className="billing-toggle" title="Team and Individual prices for every role. Enterprise has one seat price.">
+          <input
+            type="checkbox"
+            checked={billing === "annual"}
+            onChange={(e) => dispatch({ type: "setBilling", billing: e.target.checked ? "annual" : "monthly" })}
+          />
+          Annual billing (all roles)
+        </label>
       </div>
       <div className="plan-cards" role="radiogroup" aria-label="Claude plan">
         {PLANS.map((p) => {
@@ -52,12 +65,9 @@ export function PlanCards({ result, plan, dispatch }: { result: CalcResult; plan
               </span>
               <span className="plan-basis">{PLAN_BASIS[p]}</span>
               <span className="plan-cost">
-                {c.estimate != null ? fmtUSD(c.estimate) : <>{fmtUSD(c.min)} <span>to {fmtUSD(c.max)}</span></>}
+                {fmtUSD(c.estimate)}
               </span>
-              {(() => {
-                const band = safetyRange(c, cfg);
-                return band && <span className="plan-band">±{marginPct}% safety range: {fmtUSD(band.min)} – {fmtUSD(band.max)}</span>;
-              })()}
+              <span className="plan-band">±{marginPct}% safety range: {fmtUSD(safetyRange(c, cfg).min)} – {fmtUSD(safetyRange(c, cfg).max)}</span>
             </button>
           );
         })}
@@ -123,7 +133,7 @@ export function PlanCards({ result, plan, dispatch }: { result: CalcResult; plan
                   </>
                 )}
                 <td className="num">
-                  {sel.estimate != null ? fmtUSD(sel.estimate) : span(sel.min, sel.max)}
+                  {fmtUSD(sel.estimate)}
                   {plan === "enterprise" && <span className="line-sub">{span(sel.min, sel.max)}</span>}
                 </td>
               </tr>

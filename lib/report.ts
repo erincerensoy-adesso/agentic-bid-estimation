@@ -1,7 +1,7 @@
 /** Excel report (spec 8.2). Numbers are written as numbers; display rounding uses number formats. */
 import ExcelJS from "exceljs";
 import { calculate } from "./calc";
-import { PLANS } from "./pricing";
+import { PLANS, safetyRange } from "./pricing";
 import { questionLabel, surveyOrder } from "./survey";
 import type { CalcInput, EstimationConfig, ModelEntry, PricingPlan, QuestionId } from "./types";
 
@@ -53,6 +53,8 @@ export async function buildReport(
   const t = res.aiTimeline!;
   const costs = res.costs!;
   const plan: PricingPlan = input.pricingPlan ?? "enterprise";
+  const billing = input.billing ?? cfg.pricing.defaultBilling;
+  const pct = Math.round(cfg.tokenCostMargin.share * 100);
   const wb = new ExcelJS.Workbook();
   wb.created = date;
 
@@ -73,10 +75,12 @@ export async function buildReport(
     ["AI duration set by", (() => { const l = res.lines.find((x) => x.line.id === t.slowestLineId); return l ? `${l.line.title} (${l.role}) at ${l.appliedGain.toFixed(2)}x` : ""; })()],
     ["Follow the project length", res.lines.filter((l) => l.followsProject).map((l) => l.line.title).join(", ") || "None"],
     ["Claude plan", costs[plan].label],
-    ["AI cost min (USD)", costs[plan].min, USD],
-    ["AI cost max (USD)", costs[plan].max, USD],
+    ["Billing (Team and Individual)", billing === "annual" ? "Annual" : "Monthly"],
+    ["AI cost (USD)", costs[plan].estimate, USD],
+    [`AI cost −${pct}% (USD)`, safetyRange(costs[plan], cfg).min, USD],
+    [`AI cost +${pct}% (USD)`, safetyRange(costs[plan], cfg).max, USD],
     ...PLANS.filter((p) => p !== plan).map(
-      (p) => [`Alternative: ${costs[p].label} (USD)`, `${Math.round(costs[p].min).toLocaleString("en-US")} – ${Math.round(costs[p].max).toLocaleString("en-US")}`] as [string, string],
+      (p) => [`Alternative: ${costs[p].label} (USD)`, Math.round(costs[p].estimate).toLocaleString("en-US")] as [string, string],
     ),
     ["Best allowed model", res.modelInEffect.model?.name ?? "—"],
     ["Model tier", res.modelInEffect.tierLabel ?? "—"],
@@ -229,15 +233,15 @@ export async function buildReport(
   }
   tc.addRow([]);
   tc.addRow(["Lookup: Claude Individual plan per role"]).font = { bold: true };
-  headerRow(tc, ["Role", "Subscription", "USD per person-month"]);
+  headerRow(tc, ["Role", "Subscription", "Annual billing (USD per person-month)", "Monthly billing (USD per person-month)"]);
   for (const role of cfg.roles) {
     const s = cfg.pricing.individual.plans[cfg.pricing.individual.planByRole[role]];
-    tc.addRow([role, s.name, s.perMonth]).getCell(3).numFmt = USD;
+    const row = tc.addRow([role, s.name, s.annualPerMonth, s.monthlyPerMonth]);
+    [3, 4].forEach((c) => (row.getCell(c).numFmt = USD));
   }
   tc.addRow([]);
   tc.addRow(["Enterprise seat (USD per person-month)", cfg.pricing.enterprise.seatPerMonth]).getCell(2).numFmt = USD;
   tc.addRow([]);
-  const pct = Math.round(cfg.tokenCostMargin.share * 100);
   tc.addRow([`Token usage (Enterprise): AI FTE-months × token rate × AI token usage; the safe range is the estimate ±${pct}%`]).font = { bold: true };
   headerRow(tc, ["Role", "Rate (USD/FTE-month)", "FTE-months", "AI token usage", "Cost estimate (USD)", `−${pct}% (USD)`, `+${pct}% (USD)`]);
   for (const r of res.roles) {
@@ -323,7 +327,8 @@ export async function buildReport(
   const pr = cfg.pricing;
   p.addRow(["Enterprise seat", pr.enterprise.seatPerMonth]);
   for (const st of Object.values(pr.team.seatTypes)) p.addRow([`Team ${st.name}, annual / monthly billing`, st.annualPerMonth, st.monthlyPerMonth]);
-  for (const s of Object.values(pr.individual.plans)) p.addRow([`Individual ${s.name}`, s.perMonth]);
+  for (const s of Object.values(pr.individual.plans)) p.addRow([`Individual ${s.name}, annual / monthly billing`, s.annualPerMonth, s.monthlyPerMonth]);
+  p.addRow(["Billing used", billing]);
   for (const r of cfg.roles) p.addRow([`Individual plan for ${r}`, pr.individual.plans[pr.individual.planByRole[r]].name]);
   p.addRow(["Weeks per month (seat billing)", pr.weeksPerMonth]);
   p.addRow([]);

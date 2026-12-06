@@ -1,6 +1,6 @@
 import { config } from "./config";
 import { enforceLinks, setAnswer } from "./survey";
-import type { PricingPlan } from "./types";
+import type { Billing, PricingPlan } from "./types";
 import type { AnswerSource, Capability, Level, LlmSuggestion, QuestionId, Role, SurveyAnswer, Timeline } from "./types";
 
 export interface PrefillStatus {
@@ -31,6 +31,8 @@ export interface BidState {
   pricingPlan: PricingPlan;
   /** Roles left out of the agentic process (set in Staffing & Skills). */
   droppedRoles: Role[];
+  /** Annual or monthly prices for Team and Individual, for every role. */
+  billing: Billing;
 }
 
 export const initialState: BidState = {
@@ -46,6 +48,7 @@ export const initialState: BidState = {
   overrides: {},
   pricingPlan: "enterprise",
   droppedRoles: [],
+  billing: config.pricing.defaultBilling,
 };
 
 export type Action =
@@ -67,7 +70,8 @@ export type Action =
   | { type: "setAnswer"; q: QuestionId; level: Level | null }
   | { type: "setOverride"; role: Role; gain: number | null }
   | { type: "setPricingPlan"; plan: PricingPlan }
-  | { type: "setRoleDropped"; role: Role; dropped: boolean };
+  | { type: "setRoleDropped"; role: Role; dropped: boolean }
+  | { type: "setBilling"; billing: Billing };
 
 function sourceFor(level: Level | null, suggestion?: LlmSuggestion): AnswerSource {
   if (!suggestion) return "operator";
@@ -147,6 +151,8 @@ export function reducer(s: BidState, a: Action): BidState {
       return { ...s, answers: setAnswer(s.answers, a.q, a.level, config) };
     case "setPricingPlan":
       return { ...s, pricingPlan: a.plan };
+    case "setBilling":
+      return { ...s, billing: a.billing };
     case "setRoleDropped": {
       const droppedRoles = a.dropped ? [...new Set([...s.droppedRoles, a.role])] : s.droppedRoles.filter((r) => r !== a.role);
       const overrides = { ...s.overrides };

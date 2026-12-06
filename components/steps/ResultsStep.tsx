@@ -80,13 +80,10 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
         <div className="kpi">
           <div className="kpi-label">AI cost · {PLAN_SHORT[state.pricingPlan]}</div>
           <div className="kpi-figure">
-            <span className="kpi-cost">{fmtUSD(plan.estimate ?? plan.min)}</span>
-            {plan.estimate == null ? (
-              <span className="kpi-before">to {fmtUSD(plan.max)}</span>
-            ) : (() => {
-              const band = safetyRange(plan, config)!;
-              return <span className="kpi-before">±{Math.round(config.tokenCostMargin.share * 100)}%: {fmtUSD(band.min)} – {fmtUSD(band.max)}</span>;
-            })()}
+            <span className="kpi-cost">{fmtUSD(plan.estimate)}</span>
+            <span className="kpi-before">
+              ±{Math.round(config.tokenCostMargin.share * 100)}%: {fmtUSD(safetyRange(plan, config).min)} – {fmtUSD(safetyRange(plan, config).max)}
+            </span>
           </div>
           <div className="kpi-sub">{plan.people} people · {plan.seatMonths} seat person-months</div>
         </div>
@@ -158,7 +155,7 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
                   </td>
                   <td className="num">{fmtPD(r.adjustedPD)}</td>
                   <td className="num">{fmtPD(r.pdSaved)}</td>
-                  <td className="num">{planCost(planRole(r.role), plan.estimate != null)}</td>
+                  <td className="num">{fmtUSD(planRole(r.role).seatMin + planRole(r.role).usage)}</td>
                 </tr>
               ))}
             </tbody>
@@ -170,7 +167,7 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
                 <td>{fmtGain(totals.overallGain)}</td>
                 <td className="num">{fmtPD(totals.adjustedPD)}</td>
                 <td className="num">{fmtPD(totals.pdSaved)}</td>
-                <td className="num">{plan.estimate != null ? fmtUSD(plan.estimate) : range(plan.min, plan.max)}</td>
+                <td className="num">{fmtUSD(plan.estimate)}</td>
               </tr>
             </tfoot>
           </table>
@@ -275,7 +272,7 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
       <section className="results-part" aria-labelledby="token-h">
         <h2 id="token-h" className="part-title">Token costs</h2>
 
-      <PlanCards result={result} plan={state.pricingPlan} dispatch={dispatch} />
+      <PlanCards result={result} plan={state.pricingPlan} billing={state.billing} dispatch={dispatch} />
 
       <PlanComparison plan={state.pricingPlan} dispatch={dispatch} />
       </section>
@@ -283,15 +280,6 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
       {state.prefill.state === "running" && <p className="footnote">The RFP pre-fill is still running; survey answers may change.</p>}
     </section>
   );
-}
-
-/** A role's cost on the chosen plan: the estimate where the plan has one, else the billing range. */
-function planCost(r: { seatMin: number; usage: number; min: number; max: number }, exact: boolean): string {
-  return exact ? fmtUSD(r.seatMin + r.usage) : range(r.min, r.max);
-}
-
-function range(a: number, b: number): string {
-  return Math.round(a) === Math.round(b) ? fmtUSD(a) : `${fmtUSD(a)} – ${fmtUSD(b)}`;
 }
 
 function Kpi({ label, before, after, unit, accent, children }: {

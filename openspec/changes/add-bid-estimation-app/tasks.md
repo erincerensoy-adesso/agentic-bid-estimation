@@ -8,6 +8,8 @@
 - [x] 1.7 Unit tests: worked example, boundary checks, overrides, parser, report
 - [x] 1.8 README with stack and reason
 - [x] 1.12 AI cost by Claude plan (Enterprise, Team, Individual)
+- [x] 1.23 Pro for Delivery Manager; Team Standard seats for DM and UX-UI only; Annual billing checkbox for all roles
+- [x] 1.22 Individual plans renamed to Max and Ultra; Team is one figure at monthly billing with the ±20% safety range
 - [x] 1.21 Results in two parts (Human effort, Token costs); security-only customer comparison with Summary and Details
 - [x] 1.20 Cost tables: one row per staffing line, seats counted per line
 - [x] 1.19 Individual plan per role (Max 5x / Max 20x), one token rate per role with a ±20% safety range, config renamed to token-costs.json
