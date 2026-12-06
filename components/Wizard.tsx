@@ -74,7 +74,7 @@ export function Wizard() {
     <div className="app">
       <header className="topbar">
         <div className="topbar-inner">
-          <div className="product">Agentic Estimation Platform</div>
+          <div className="product">Bid Estimation Platform</div>
           <div className="topbar-meta">
             {state.bidName && (
               <span className="bid-label">
