@@ -113,7 +113,9 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
   const totalMax = Math.max(0.5, ...totals);
   const unmapped = t.lines.filter((l) => !l.role).length;
   const auto = t.lines.filter((l) => l.role && l.role === proposeRole(l.title, config.roleMapping)).length;
-  const missingCap = t.lines.filter((l) => !l.capability).length;
+  const dropped = state.droppedRoles;
+  const isDropped = (l: (typeof t.lines)[number]) => !!l.role && dropped.includes(l.role);
+  const missingCap = t.lines.filter((l) => !l.capability && !isDropped(l)).length;
   const native = t.lines.filter((l) => l.capability === "AI Native").length;
   const adaptive = t.lines.filter((l) => l.capability === "AI Adaptive").length;
   const ready = unmapped === 0 && missingCap === 0;
@@ -181,9 +183,18 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
             <h2 id="mix-h">Role mix</h2>
             <span className="side-text">Baseline PD · lines</span>
           </div>
+          <p className="side-text mix-help">Untick a role to drop it from the agentic process: its lines get no AI effort, seats or token cost.</p>
           {mix.map((m) => (
-            <div className="mix-row" key={m.role}>
-              <span className="re-role">{m.role}</span>
+            <div className={`mix-row ${dropped.includes(m.role) ? "dropped" : ""}`} key={m.role}>
+              <label className="re-role mix-role">
+                <input
+                  type="checkbox"
+                  checked={!dropped.includes(m.role)}
+                  onChange={(e) => dispatch({ type: "setRoleDropped", role: m.role, dropped: !e.target.checked })}
+                  aria-label={`Include ${m.role} in the agentic process`}
+                />
+                {m.role}
+              </label>
               <span className="re-track"><span style={{ width: `${(m.pd / mixMax) * 100}%`, background: "var(--bar-base)" }} /></span>
               <span className="mix-val">{int.format(m.pd)} · {m.n}</span>
             </div>
@@ -227,7 +238,7 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
                 const label = `${l.title}, ${l.techDomain}`;
                 const peak = Math.max(...l.fte);
                 return (
-                  <tr key={l.id} className={!l.capability || !l.role ? "needs" : ""}>
+                  <tr key={l.id} className={isDropped(l) ? "dropped" : !l.capability || !l.role ? "needs" : ""}>
                     <td>
                       <span className="line-title">{l.title}</span>
                       <span className="line-sub">{[l.techDomain, l.name, `row ${l.row}`].filter(Boolean).join(" · ")}</span>
@@ -245,6 +256,7 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
                       <span className="line-sub">
                         {!l.role ? "No match in the title: choose a role" : l.role === proposed ? "Auto-mapped from title" : "Set by you"}
                       </span>
+                      {isDropped(l) && <span className="badge dropped">Dropped from the agentic process</span>}
                       <label className="follows" title="Level of effort: runs as long as the project, keeps its baseline staffing and does not set the AI duration.">
                         <input
                           type="checkbox"
@@ -268,7 +280,7 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
                           </button>
                         ))}
                       </div>
-                      {!l.capability && <span className="choose">Choose one</span>}
+                      {!l.capability && !isDropped(l) && <span className="choose">Choose one</span>}
                     </td>
                     <td>
                       <Spark values={l.fte} max={lineMax} label={`Staffing over ${weeks} weeks, ${activeWeeks} active weeks, peak ${peak} FTE`} />

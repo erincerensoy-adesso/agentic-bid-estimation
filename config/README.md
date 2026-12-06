@@ -9,10 +9,11 @@ Edit a file and restart the app (`npm run dev`). Keys starting with `_comment` a
 | `survey.json` | The 12 Domain Complexity questions, their answer scale and groups, linked answers (`surveyLinks`) and the weight of each question per role (`weights`) | You want a question to count more or less for a role, or to reword a question |
 | `gains.json` | The gain range per role (`gainRanges`: floor, minPotential, maxGain), the AI Native / AI Adaptive person factors and the gain slider limits | Results look too optimistic or too cautious for a role |
 | `ai-setup.json` | Model tier factor M (`modelTierFactors`) and the harnesses with their factor H | A new harness is allowed, or tier factors are recalibrated |
-| `costs.json` | Token rates per role for Claude Enterprise (`tokenRates`, USD per FTE-month), Claude plan prices and seat types (`pricing`) | Real token spend is known, or Claude prices change |
+| `token-costs.json` | One token rate per role for Claude Enterprise (`tokenRates`, USD per FTE-month), the safety margin on the token cost (`tokenCostMargin`, ±20%), Claude plan prices, Team seat type per role and Individual plan per role (`pricing.individual.planByRole`: Max 5x or Max 20x) | Real token spend is known, Claude prices change, or a role needs a different Individual plan |
+| `plan-comparison.json` | Pros and cons per Claude plan and the privacy, retention and governance rows shown next to the plan costs (`mark`: yes, no, partial, info) | Anthropic changes its terms, or the customer asks about another aspect |
 | `model-catalog.json` | The models from the adFactory Model Comparison study, with tier and benchmark score | A model is added or re-tiered |
 
-The app merges the first five files into one configuration. A key may appear in only one file; the app stops with an
+The app merges the first five files into one configuration. `model-catalog.json` and `plan-comparison.json` are loaded on their own. A key may appear in only one file; the app stops with an
 error naming both files if it appears twice.
 
 ## How the files work together
@@ -22,5 +23,5 @@ survey answers ──(weights, survey.json)──► complexity per role
 complexity ──(gainRanges, gains.json)──► gain potential per role
 model + harness ──(ai-setup.json)──► AI enablement E = M × H × person factor (gains.json)
 potential + E ──► gain ──► AI-adjusted PD ──► AI timeline (followsProject, staffing.json)
-AI PD + timeline ──(tokenRates, pricing; costs.json)──► AI cost per Claude plan
+AI PD + timeline ──(tokenRates, tokenCostMargin, pricing; token-costs.json)──► AI cost per Claude plan
 ```

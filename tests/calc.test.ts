@@ -15,8 +15,8 @@ import type { CalcInput, Capability, EstimationConfig, Level, QuestionId, Role, 
  */
 const specCfg: EstimationConfig = {
   ...config,
-  // The spec's token rates (spec 9.2); the shipped config has calibrated rates (RE below Dev).
-  tokenRates: { ...config.tokenRates, RE: { min: 1500, max: 2500 } },
+  // The spec's token rates (spec 9.2) as one midpoint rate each; the shipped config has RE below Dev.
+  tokenRates: { ...config.tokenRates, RE: 2000 },
   // The spec's worked example predates level-of-effort lines: every line sets the AI duration.
   followsProject: { roles: [], titleContains: [] },
   gainRanges: Object.fromEntries(config.roles.map((r) => [r, { floor: 1.5, minPotential: 2, maxGain: 10 }])) as EstimationConfig["gainRanges"],
@@ -137,8 +137,10 @@ describe("worked example (spec 11)", () => {
       expect(r2(r.appliedGain)).toBe(gain);
       expect(r1(r.adjustedPD)).toBe(adj);
       expect(r2(r.fteMonths)).toBe(fm);
-      expect(Math.round(r.tokenCostMin)).toBe(tmin);
-      expect(Math.round(r.tokenCostMax)).toBe(tmax);
+      // One rate per role (the midpoint of the spec's range), so the estimate is the midpoint of the spec's costs.
+      expect(Math.abs(r.tokenCost - (tmin + tmax) / 2)).toBeLessThan(1);
+      expect(r.tokenCostMin).toBeCloseTo(r.tokenCost * 0.8, 9);
+      expect(r.tokenCostMax).toBeCloseTo(r.tokenCost * 1.2, 9);
     }
   });
 
@@ -147,8 +149,9 @@ describe("worked example (spec 11)", () => {
     expect(totals.baselinePD).toBe(1610);
     expect(r1(totals.adjustedPD)).toBe(331.2);
     expect(r2(totals.overallGain)).toBe(4.86);
-    expect(Math.round(totals.tokenCostMin)).toBe(18423);
-    expect(Math.round(totals.tokenCostMax)).toBe(32813);
+    expect(Math.round(totals.tokenCost)).toBe(25618);
+    expect(totals.tokenCostMin).toBeCloseTo(totals.tokenCost * 0.8, 6);
+    expect(totals.tokenCostMax).toBeCloseTo(totals.tokenCost * 1.2, 6);
   });
 
   it("explains the Dev gain via the AI Adaptive mobile line", () => {
@@ -275,37 +278,65 @@ describe("model catalog (adFactory Model Comparison study)", () => {
 });
 
 describe("AI cost by Claude plan (worked example: 8 AI weeks)", () => {
-  // Seats are pooled per role: ceil(sum of the role's AI FTE) per billing month. Weekly AI FTE:
-  // DM 0.76 -> 1, RE 1.25 -> 2, QA 1.25 -> 2, UX-UI 0.60 + 0.59 -> 2, Architect 0.70 + 0.70 -> 2,
-  // Dev 0.65 + 0.65 + 1.36 -> 3 (was 4 counted per line), DevOps 0.35 -> 1 = 13 people.
-  // 8 AI weeks = 2 billing months, every role busy in both, so 26 seat person-months.
-  it("counts people and seat-months from the AI timeline", () => {
-    const { costs } = calculate(workedExample(), specCfg, modelCatalog);
-    expect(costs!.team.people).toBe(13);
-    expect(costs!.team.seatMonths).toBe(26);
-    expect(costs!.team.months).toBe(2);
-    expect(costs!.team.roles.find((r) => r.role === "Dev")!.monthlyPeople).toEqual([3, 3]);
+  // One row per staffing line: ceil(the line's AI FTE) per billing month. Weekly AI FTE:
+  // DM 0.76 -> 1, RE 1.25 -> 2, QA 1.25 -> 2, UX 0.60 -> 1, UI 0.59 -> 1, Arch 0.70 -> 1 (x2),
+  // Dev 0.65 -> 1, 0.65 -> 1, 1.36 -> 2, DevOps 0.35 -> 1 = 14 people.
+  // 8 AI weeks = 2 billing months, every line busy in both, so 28 seat person-months.
+  it("has one row per staffing line, in the staffing order", () => {
+    const res = calculate(workedExample(), specCfg, modelCatalog);
+    for (const p of ["enterprise", "team", "individual"] as const) {
+      expect(res.costs![p].rows.map((r) => r.lineId)).toEqual(workedExample().timeline!.lines.map((l) => l.id));
+    }
   });
 
-  it("Enterprise = $20 per seat-month plus token usage", () => {
+  it("counts people and seat-months per line from the AI timeline", () => {
+    const { costs } = calculate(workedExample(), specCfg, modelCatalog);
+    expect(costs!.team.people).toBe(14);
+    expect(costs!.team.seatMonths).toBe(28);
+    expect(costs!.team.months).toBe(2);
+    expect(costs!.team.rows.filter((r) => r.role === "Dev").map((r) => r.monthlyPeople)).toEqual([[1, 1], [1, 1], [2, 2]]);
+  });
+
+  it("splits each role's token cost over its lines without changing the total", () => {
     const { costs, totals } = calculate(workedExample(), specCfg, modelCatalog);
-    expect(costs!.enterprise.min).toBeCloseTo(26 * 20 + totals.tokenCostMin, 6);
-    expect(costs!.enterprise.max).toBeCloseTo(26 * 20 + totals.tokenCostMax, 6);
-    expect(Math.round(costs!.enterprise.min)).toBe(18943);
+    expect(costs!.enterprise.rows.reduce((a, r) => a + r.usage, 0)).toBeCloseTo(totals.tokenCost, 6);
+  });
+
+  it("Enterprise = $20 per seat-month plus token usage, ±20% on the usage", () => {
+    const { costs, totals } = calculate(workedExample(), specCfg, modelCatalog);
+    expect(costs!.enterprise.estimate).toBeCloseTo(28 * 20 + totals.tokenCost, 6);
+    expect(costs!.enterprise.min).toBeCloseTo(28 * 20 + totals.tokenCost * 0.8, 6);
+    expect(costs!.enterprise.max).toBeCloseTo(28 * 20 + totals.tokenCost * 1.2, 6);
+    expect(Math.round(costs!.enterprise.estimate!)).toBe(26178);
   });
 
   it("Team uses Standard seats for DM, RE, UX-UI and Premium for the rest; annual (min) to monthly (max)", () => {
-    // Standard: DM 2 + RE 4 + UX-UI 4 = 10 seat-months; Premium: QA 4 + Architect 4 + Dev 6 + DevOps 2 = 16.
+    // Standard: DM 2 + RE 4 + UX-UI 4 = 10 seat-months; Premium: QA 4 + Architect 4 + Dev 8 + DevOps 2 = 18.
     const { costs } = calculate(workedExample(), specCfg, modelCatalog);
-    expect(costs!.team.min).toBe(10 * 20 + 16 * 100);
-    expect(costs!.team.max).toBe(10 * 25 + 16 * 125);
-    expect(costs!.team.roles.find((r) => r.role === "Dev")!.detail).toMatch(/Premium/);
+    expect(costs!.team.min).toBe(10 * 20 + 18 * 100);
+    expect(costs!.team.max).toBe(10 * 25 + 18 * 125);
+    expect(costs!.team.rows.find((r) => r.role === "Dev")!.detail).toMatch(/Premium/);
   });
 
-  it("Individual = everyone on Max ($100) to everyone on Ultra / Max 20x ($200)", () => {
+  it("Individual = Max 20x ($200) for Architect and Dev, Max 5x ($100) for the other roles: one exact figure", () => {
+    // Max 20x: Architect 4 + Dev 8 = 12 seat-months; Max 5x: DM 2 + RE 4 + QA 4 + UX-UI 4 + DevOps 2 = 16.
     const { costs } = calculate(workedExample(), specCfg, modelCatalog);
-    expect(costs!.individual.min).toBe(26 * 100);
-    expect(costs!.individual.max).toBe(26 * 200);
+    expect(costs!.individual.estimate).toBe(12 * 200 + 16 * 100);
+    expect(costs!.individual.min).toBe(costs!.individual.max);
+    expect(costs!.individual.rows.find((r) => r.role === "Dev")!.detail).toBe("Max 20x");
+    expect(costs!.individual.rows.find((r) => r.role === "QA")!.detail).toBe("Max 5x");
+  });
+
+  it("shows a ±20% safety range around the single figure, Individual included", async () => {
+    const { safetyRange } = await import("../lib/pricing");
+    const { costs } = calculate(workedExample(), specCfg, modelCatalog);
+    expect(safetyRange(costs!.individual, specCfg)).toEqual({ min: 4000 * 0.8, max: 4000 * 1.2 });
+    expect(safetyRange(costs!.enterprise, specCfg)).toEqual({ min: costs!.enterprise.min, max: costs!.enterprise.max });
+    expect(safetyRange(costs!.team, specCfg)).toBeNull();
+  });
+
+  it("Team keeps its billing range and has no single estimate", () => {
+    expect(calculate(workedExample(), specCfg, modelCatalog).costs!.team.estimate).toBeNull();
   });
 
   it("notes Enterprise's 20-seat minimum when the project uses fewer seats", () => {
@@ -325,16 +356,16 @@ describe("token usage follows the override (option B)", () => {
   it("is unchanged at the computed gain", () => {
     const r = dev({});
     expect(r.aiUsage).toBe(1);
-    expect(Math.round(r.tokenCostMin)).toBe(4649);
+    expect(Math.abs(r.tokenCost - (4649 + 9298) / 2)).toBeLessThan(1);
   });
 
   it("drops to zero at 1.0x, while seats are still charged", () => {
     const res = calculate({ ...workedExample(), overrides: { Dev: 1 } }, specCfg, modelCatalog);
     const r = res.roles.find((x) => x.role === "Dev")!;
     expect(r.aiUsage).toBe(0);
-    expect(r.tokenCostMin).toBe(0);
-    const ent = res.costs!.enterprise.roles.find((x) => x.role === "Dev")!;
-    expect(ent.usageMin).toBe(0);
+    expect(r.tokenCost).toBe(0);
+    const ent = res.costs!.enterprise.rows.find((x) => x.role === "Dev")!;
+    expect(ent.usage).toBe(0);
     expect(ent.seatMin).toBeGreaterThan(0);
   });
 
@@ -342,13 +373,13 @@ describe("token usage follows the override (option B)", () => {
     const computed = dev({}).computedGain;
     const r = dev({ Dev: 2.5 });
     expect(r.aiUsage).toBeCloseTo((2.5 - 1) / (computed - 1), 12);
-    expect(r.tokenCostMin).toBeCloseTo(1000 * (420 / 2.5 / 20) * r.aiUsage, 9);
+    expect(r.tokenCost).toBeCloseTo(1500 * (420 / 2.5 / 20) * r.aiUsage, 9);
   });
 
   it("never raises token cost when a gain is lowered", () => {
     let prev = Infinity;
     for (let g = 4.5; g >= 1; g -= 0.1) {
-      const cost = dev({ Dev: Math.round(g * 10) / 10 }).tokenCostMin;
+      const cost = dev({ Dev: Math.round(g * 10) / 10 }).tokenCost;
       expect(cost).toBeLessThanOrEqual(prev + 1e-9);
       prev = cost;
     }
@@ -357,28 +388,29 @@ describe("token usage follows the override (option B)", () => {
   it("keeps full usage when a gain is raised above the computed value", () => {
     const r = dev({ Dev: 6 });
     expect(r.aiUsage).toBe(1);
-    expect(r.tokenCostMin).toBeCloseTo(1000 * (420 / 6 / 20), 9);
+    expect(r.tokenCost).toBeCloseTo(1500 * (420 / 6 / 20), 9);
   });
 });
 
-describe("seat pooling per role", () => {
-  it("shares people between lines and follows the need month by month", async () => {
-    const { roleSeats } = await import("../lib/pricing");
+describe("seats per staffing line", () => {
+  it("counts each line on its own and follows the need month by month", async () => {
+    const { lineSeats } = await import("../lib/pricing");
     const line = (id: string, role: "Dev" | "QA") => ({ line: { id }, role }) as unknown as import("../lib/calc").LineResult;
     const timeline = {
       baselineWeeks: 12, slowestGain: 1.5, slowestLineId: null, aiWeeks: 12,
       lines: [
         { lineId: "a", startWeek: 0, endWeek: 12, weeks: 12, fte: 0.6, adjustedPD: 36 },
-        { lineId: "b", startWeek: 0, endWeek: 4, weeks: 4, fte: 0.6, adjustedPD: 12 }, // only month 1
+        { lineId: "b", startWeek: 0, endWeek: 4, weeks: 4, fte: 1.2, adjustedPD: 24 }, // only month 1
         { lineId: "c", startWeek: 8, endWeek: 9, weeks: 1, fte: 0.3, adjustedPD: 1.5 }, // QA, one week in month 3
       ],
     };
-    const seats = roleSeats([line("a", "Dev"), line("b", "Dev"), line("c", "QA")], timeline, specCfg);
-    const dev = seats.find((s) => s.role === "Dev")!;
-    expect(dev.monthly).toEqual([2, 1, 1]); // 1.2 FTE in month 1, then 0.6
-    expect(dev.people).toBe(2);
-    expect(dev.seatMonths).toBe(4);
-    expect(seats.find((s) => s.role === "QA")!.monthly).toEqual([0, 0, 1]);
+    const seats = lineSeats([line("a", "Dev"), line("b", "Dev"), line("c", "QA")], timeline, specCfg);
+    expect(seats.map((s) => s.lineId)).toEqual(["a", "b", "c"]);
+    expect(seats[0].monthly).toEqual([1, 1, 1]);
+    expect(seats[1].monthly).toEqual([2, 0, 0]);
+    expect(seats[1].people).toBe(2);
+    expect(seats[1].seatMonths).toBe(2);
+    expect(seats[2].monthly).toEqual([0, 0, 1]);
   });
 });
 
@@ -443,5 +475,42 @@ describe("lines that follow the project length (level of effort)", () => {
     expect(dm.followsProject).toBe(false);
     expect(res.aiTimeline!.slowestLineId).toBe("dm");
     expect(res.aiTimeline!.aiWeeks).toBe(Math.ceil(10 / dm.appliedGain - 1e-9));
+  });
+});
+
+describe("roles in the cost tables", () => {
+  const input = (o: Partial<CalcInput> = {}): CalcInput => ({ ...workedExample(), ...o });
+  const lines = () => workedExample().timeline!.lines;
+  it("lists exactly the staffing's lines, by role, with no row for a role the staffing does not use", () => {
+    const tl: Timeline = { ...template, lines: lines().filter((l) => l.role !== "Architect" && l.role !== "QA") };
+    const r = calculate(input({ timeline: tl }), config, modelCatalog);
+    for (const p of ["enterprise", "team", "individual"] as const) {
+      expect(r.costs![p].rows.map((x) => x.role)).toEqual(tl.lines.map((l) => l.role));
+    }
+  });
+
+  it("drops a role from the agentic process: no effort, seats or token cost, and no capability needed", () => {
+    const tl: Timeline = { ...template, lines: lines().map((l) => (l.role === "RE" ? { ...l, capability: null } : l)) };
+    const base = calculate(input(), config, modelCatalog);
+    const r = calculate(input({ timeline: tl, droppedRoles: ["RE"] }), config, modelCatalog);
+    expect(r.ready).toBe(true);
+    expect(r.lines.some((l) => l.role === "RE")).toBe(false);
+    expect(r.roles.some((x) => x.role === "RE")).toBe(false);
+    const reBaseline = base.roles.find((x) => x.role === "RE")!.baselinePD;
+    expect(r.totals.droppedPD).toBeCloseTo(reBaseline);
+    expect(r.totals.baselinePD).toBeCloseTo(base.totals.baselinePD - reBaseline);
+    for (const p of ["enterprise", "team", "individual"] as const) {
+      expect(r.costs![p].rows.some((x) => x.role === "RE")).toBe(false);
+    }
+    // RE (the BA line) is the slowest line here, so dropping it shortens the AI plan (12 → 10 weeks) and Dev needs
+    // 3 people instead of 2.
+    expect(r.aiTimeline!.aiWeeks).toBeLessThan(base.aiTimeline!.aiWeeks);
+    expect(r.costs!.enterprise.estimate!).toBeLessThan(base.costs!.enterprise.estimate!);
+  });
+
+  it("is not ready when every role is dropped", () => {
+    const r = calculate(input({ droppedRoles: [...config.roles] }), config, modelCatalog);
+    expect(r.ready).toBe(false);
+    expect(r.missing.join(" ")).toMatch(/Every role is dropped/);
   });
 });

@@ -6,7 +6,9 @@ import { config } from "@/lib/config";
 import { fmt2, fmt3, fmtGain, fmtPD, fmtUSD } from "@/lib/format";
 import type { Action, BidState } from "@/lib/state";
 import { ExportButton } from "../ExportButton";
+import { PlanComparison } from "../PlanComparison";
 import { PLAN_SHORT, PlanCards } from "../PlanCosts";
+import { safetyRange } from "@/lib/pricing";
 
 const int = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
@@ -27,7 +29,12 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
   const t = result.aiTimeline!;
   const { totals } = result;
   const plan = result.costs![state.pricingPlan];
-  const planRole = (role: string) => plan.roles.find((r) => r.role === role)!;
+  /** A role's cost on the chosen plan: its staffing lines summed. */
+  const planRole = (role: string) =>
+    plan.rows.filter((r) => r.role === role).reduce(
+      (a, r) => ({ seatMin: a.seatMin + r.seatMin, usage: a.usage + r.usage, min: a.min + r.min, max: a.max + r.max }),
+      { seatMin: 0, usage: 0, min: 0, max: 0 },
+    );
   const lines = state.timeline!.lines;
   const native = lines.filter((l) => l.capability === "AI Native").length;
   const adaptive = lines.length - native;
@@ -73,12 +80,110 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
         <div className="kpi">
           <div className="kpi-label">AI cost · {PLAN_SHORT[state.pricingPlan]}</div>
           <div className="kpi-figure">
-            <span className="kpi-cost">{fmtUSD(plan.min)}</span>
-            <span className="kpi-before">to {fmtUSD(plan.max)}</span>
+            <span className="kpi-cost">{fmtUSD(plan.estimate ?? plan.min)}</span>
+            {plan.estimate == null ? (
+              <span className="kpi-before">to {fmtUSD(plan.max)}</span>
+            ) : (() => {
+              const band = safetyRange(plan, config)!;
+              return <span className="kpi-before">±{Math.round(config.tokenCostMargin.share * 100)}%: {fmtUSD(band.min)} – {fmtUSD(band.max)}</span>;
+            })()}
           </div>
           <div className="kpi-sub">{plan.people} people · {plan.seatMonths} seat person-months</div>
         </div>
       </div>
+
+      <section className="results-part" aria-labelledby="human-h">
+        <h2 id="human-h" className="part-title">Human effort</h2>
+
+      <section className="panel" aria-labelledby="roles-h">
+        <div className="panel-title">
+          <h2 id="roles-h">Gain per role</h2>
+          <p>Drag a slider to override a role’s gain ({config.slider.min}x–{config.slider.max}x). Lowering it also lowers that role’s AI token use; seats are still charged.</p>
+        </div>
+        <div className="table-wrap">
+          <table className="roles-table">
+            <thead>
+              <tr>
+                <th>Role</th>
+                <th className="num">Baseline PD</th>
+                <th className="num">Complexity</th>
+                <th>Gain</th>
+                <th className="num">AI PD</th>
+                <th className="num">Saved</th>
+                <th className="num">AI cost · {PLAN_SHORT[state.pricingPlan]}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {result.roles.map((r) => (
+                <tr key={r.role} className={r.overridden ? "overridden" : ""}>
+                  <td className="role">{r.role}</td>
+                  <td className="num">{fmtPD(r.baselinePD)}</td>
+                  <td className="num muted-num">{fmt3(r.complexity)}</td>
+                  <td>
+                    {r.followsProject ? (
+                      <div className="gain-cell">
+                        <output>{fmtGain(r.appliedGain)}</output>
+                        <span className="hint">Follows project length: baseline staffing for the AI duration</span>
+                      </div>
+                    ) : (
+                    <div className="gain-cell">
+                      <input
+                        type="range"
+                        min={config.slider.min}
+                        max={config.slider.max}
+                        step={config.slider.step}
+                        value={r.appliedGain}
+                        onChange={(e) => dispatch({ type: "setOverride", role: r.role, gain: Number(e.target.value) })}
+                        aria-label={`Gain for ${r.role}`}
+                      />
+                      <output>{fmtGain(r.appliedGain)}</output>
+                      {r.overridden && (
+                        <>
+                          <button className="btn tiny" onClick={() => dispatch({ type: "setOverride", role: r.role, gain: null })}>Reset</button>
+                          <span className="hint">computed {fmtGain(r.computedGain)}</span>
+                        </>
+                      )}
+                      {r.aiUsage < 1 && (
+                        <span className="usage" title="Lowering the gain below the computed value scales AI token usage down, to 0% at 1.0x. Seats are still charged.">
+                          AI use {Math.round(r.aiUsage * 100)}%
+                        </span>
+                      )}
+                      {result.lines.some((l) => l.role === r.role && l.followsProject) && (
+                        <span className="hint">
+                          {result.lines.filter((l) => l.role === r.role && l.followsProject).map((l) => l.line.title).join(", ")} follows project length
+                        </span>
+                      )}
+                    </div>
+                    )}
+                  </td>
+                  <td className="num">{fmtPD(r.adjustedPD)}</td>
+                  <td className="num">{fmtPD(r.pdSaved)}</td>
+                  <td className="num">{planCost(planRole(r.role), plan.estimate != null)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td>Total</td>
+                <td className="num">{fmtPD(totals.baselinePD)}</td>
+                <td></td>
+                <td>{fmtGain(totals.overallGain)}</td>
+                <td className="num">{fmtPD(totals.adjustedPD)}</td>
+                <td className="num">{fmtPD(totals.pdSaved)}</td>
+                <td className="num">{plan.estimate != null ? fmtUSD(plan.estimate) : range(plan.min, plan.max)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
+
+      {state.droppedRoles.length > 0 && (
+        <p className="notice warn">
+          Dropped from the agentic process: <strong>{state.droppedRoles.join(", ")}</strong>. Their{" "}
+          {int.format(totals.droppedPD)} baseline PD are left out of the effort comparison, the AI timeline and the AI cost.
+          Change it in Staffing &amp; Skills.
+        </p>
+      )}
 
       <div className="insight">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -144,90 +249,6 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
         <p className="footnote">Client-side waiting time (approvals, test cycles) is not modelled.</p>
       </section>
 
-      <PlanCards result={result} plan={state.pricingPlan} dispatch={dispatch} />
-
-      <section className="panel" aria-labelledby="roles-h">
-        <div className="panel-title">
-          <h2 id="roles-h">Gain per role</h2>
-          <p>Drag a slider to override a role’s gain ({config.slider.min}x–{config.slider.max}x). Lowering it also lowers that role’s AI token use; seats are still charged.</p>
-        </div>
-        <div className="table-wrap">
-          <table className="roles-table">
-            <thead>
-              <tr>
-                <th>Role</th>
-                <th className="num">Baseline PD</th>
-                <th className="num">Complexity</th>
-                <th>Gain</th>
-                <th className="num">AI PD</th>
-                <th className="num">Saved</th>
-                <th className="num">AI cost · {PLAN_SHORT[state.pricingPlan]}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.roles.map((r) => (
-                <tr key={r.role} className={r.overridden ? "overridden" : ""}>
-                  <td className="role">{r.role}</td>
-                  <td className="num">{fmtPD(r.baselinePD)}</td>
-                  <td className="num muted-num">{fmt3(r.complexity)}</td>
-                  <td>
-                    {r.followsProject ? (
-                      <div className="gain-cell">
-                        <output>{fmtGain(r.appliedGain)}</output>
-                        <span className="hint">Follows project length: baseline staffing for the AI duration</span>
-                      </div>
-                    ) : (
-                    <div className="gain-cell">
-                      <input
-                        type="range"
-                        min={config.slider.min}
-                        max={config.slider.max}
-                        step={config.slider.step}
-                        value={r.appliedGain}
-                        onChange={(e) => dispatch({ type: "setOverride", role: r.role, gain: Number(e.target.value) })}
-                        aria-label={`Gain for ${r.role}`}
-                      />
-                      <output>{fmtGain(r.appliedGain)}</output>
-                      {r.overridden && (
-                        <>
-                          <button className="btn tiny" onClick={() => dispatch({ type: "setOverride", role: r.role, gain: null })}>Reset</button>
-                          <span className="hint">computed {fmtGain(r.computedGain)}</span>
-                        </>
-                      )}
-                      {r.aiUsage < 1 && (
-                        <span className="usage" title="Lowering the gain below the computed value scales AI token usage down, to 0% at 1.0x. Seats are still charged.">
-                          AI use {Math.round(r.aiUsage * 100)}%
-                        </span>
-                      )}
-                      {result.lines.some((l) => l.role === r.role && l.followsProject) && (
-                        <span className="hint">
-                          {result.lines.filter((l) => l.role === r.role && l.followsProject).map((l) => l.line.title).join(", ")} follows project length
-                        </span>
-                      )}
-                    </div>
-                    )}
-                  </td>
-                  <td className="num">{fmtPD(r.adjustedPD)}</td>
-                  <td className="num">{fmtPD(r.pdSaved)}</td>
-                  <td className="num">{range(planRole(r.role).min, planRole(r.role).max)}</td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td>Total</td>
-                <td className="num">{fmtPD(totals.baselinePD)}</td>
-                <td></td>
-                <td>{fmtGain(totals.overallGain)}</td>
-                <td className="num">{fmtPD(totals.adjustedPD)}</td>
-                <td className="num">{fmtPD(totals.pdSaved)}</td>
-                <td className="num">{range(plan.min, plan.max)}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      </section>
-
       <details className="panel">
         <summary>Resource lines</summary>
         <div className="table-wrap">
@@ -249,9 +270,24 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
           </table>
         </div>
       </details>
+      </section>
+
+      <section className="results-part" aria-labelledby="token-h">
+        <h2 id="token-h" className="part-title">Token costs</h2>
+
+      <PlanCards result={result} plan={state.pricingPlan} dispatch={dispatch} />
+
+      <PlanComparison plan={state.pricingPlan} dispatch={dispatch} />
+      </section>
+
       {state.prefill.state === "running" && <p className="footnote">The RFP pre-fill is still running; survey answers may change.</p>}
     </section>
   );
+}
+
+/** A role's cost on the chosen plan: the estimate where the plan has one, else the billing range. */
+function planCost(r: { seatMin: number; usage: number; min: number; max: number }, exact: boolean): string {
+  return exact ? fmtUSD(r.seatMin + r.usage) : range(r.min, r.max);
 }
 
 function range(a: number, b: number): string {

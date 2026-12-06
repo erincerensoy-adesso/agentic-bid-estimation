@@ -29,6 +29,8 @@ export interface BidState {
   overrides: Partial<Record<Role, number>>;
   /** Claude plan shown in the headline cost and the role table. */
   pricingPlan: PricingPlan;
+  /** Roles left out of the agentic process (set in Staffing & Skills). */
+  droppedRoles: Role[];
 }
 
 export const initialState: BidState = {
@@ -43,6 +45,7 @@ export const initialState: BidState = {
   answers: {},
   overrides: {},
   pricingPlan: "enterprise",
+  droppedRoles: [],
 };
 
 export type Action =
@@ -63,7 +66,8 @@ export type Action =
   | { type: "toggleHarness"; id: string; on: boolean }
   | { type: "setAnswer"; q: QuestionId; level: Level | null }
   | { type: "setOverride"; role: Role; gain: number | null }
-  | { type: "setPricingPlan"; plan: PricingPlan };
+  | { type: "setPricingPlan"; plan: PricingPlan }
+  | { type: "setRoleDropped"; role: Role; dropped: boolean };
 
 function sourceFor(level: Level | null, suggestion?: LlmSuggestion): AnswerSource {
   if (!suggestion) return "operator";
@@ -143,6 +147,12 @@ export function reducer(s: BidState, a: Action): BidState {
       return { ...s, answers: setAnswer(s.answers, a.q, a.level, config) };
     case "setPricingPlan":
       return { ...s, pricingPlan: a.plan };
+    case "setRoleDropped": {
+      const droppedRoles = a.dropped ? [...new Set([...s.droppedRoles, a.role])] : s.droppedRoles.filter((r) => r !== a.role);
+      const overrides = { ...s.overrides };
+      if (a.dropped) delete overrides[a.role];
+      return { ...s, droppedRoles, overrides };
+    }
     case "setOverride": {
       const overrides = { ...s.overrides };
       if (a.gain == null) delete overrides[a.role];

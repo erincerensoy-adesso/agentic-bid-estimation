@@ -1,0 +1,381 @@
+{
+  "_comment": "Security and data-protection comparison of the Claude plans, shown to the customer next to the plan costs: a summary (best for, pros, cons) and the details. Rows come from 'Claude Plan Privacy Comparison' (as published by Anthropic, October 2026). Keep pros and cons about security, privacy and governance only; prices and seat rules belong in token-costs.json. mark: yes | no | partial | info.",
+  "asOf": "October 2026",
+  "source": "Claude Plan Privacy Comparison, as published by Anthropic, October 2026",
+  "sources": [
+    "privacy.claude.com: data handling, training and retention",
+    "support.claude.com: Team and Enterprise plan articles",
+    "trust.anthropic.com: certifications and sub-processor list",
+    "anthropic.com/legal/commercial-terms and /legal/data-processing-addendum"
+  ],
+  "disclaimer": "Plans and terms are subject to change at Anthropic's discretion; verify against the sources before contractual commitments.",
+  "plans": {
+    "enterprise": {
+      "covers": "Claude Enterprise",
+      "bestFor": "Customer and regulated data that needs audit trails, compliance exports and control over retention and encryption.",
+      "pros": [
+        "Commercial Terms: the customer organisation is the data controller, Anthropic is the processor, and a DPA is available",
+        "Not used for model training by default; the organisation controls the switch",
+        "Admin-set custom retention window (minimum 30 days)",
+        "Central admin console, SSO, domain capture and SCIM provisioning",
+        "Audit logs and a Compliance API with activity logs, chat histories and file content",
+        "Customer-managed encryption keys and US-only inference",
+        "HIPAA-ready with a BAA for eligible organisations"
+      ],
+      "cons": [
+        "No EU or Turkey data residency",
+        "Zero data retention is not available (only through the API, Bedrock or Vertex)",
+        "Usage Policy violations: inputs and outputs kept 2 years, classification scores 7 years"
+      ]
+    },
+    "team": {
+      "covers": "Claude Team",
+      "bestFor": "Business use under a DPA where central audit logs and compliance exports are not required.",
+      "pros": [
+        "Commercial Terms: the customer organisation is the data controller, Anthropic is the processor, and a DPA is available",
+        "Not used for model training by default; the organisation controls the switch",
+        "Central admin console, SSO and domain capture",
+        "Owners can stop feedback (thumbs up/down) storage for the whole organisation"
+      ],
+      "cons": [
+        "No SCIM provisioning, audit logs or Compliance API",
+        "No custom retention window",
+        "No customer-managed encryption keys and no US-only inference",
+        "No EU or Turkey data residency",
+        "Not HIPAA-ready; zero data retention is not available"
+      ]
+    },
+    "individual": {
+      "covers": "Claude Free, Pro and Max",
+      "bestFor": "Personal use with no customer or confidential data.",
+      "pros": [
+        "Not used for model training unless the user turns it on, the chat is flagged for safety review, or the user joins a program like Trusted Tester",
+        "Deleted chats leave the history at once and the backend within 30 days"
+      ],
+      "cons": [
+        "Consumer Terms: Anthropic is the data controller and no DPA is available",
+        "Each user, not the organisation, controls model training; with it on, data is kept up to 5 years de-identified",
+        "Feedback stores the whole conversation for 5 years, with no organisation-wide switch",
+        "No admin console, SSO, SCIM or audit logs",
+        "No customer-managed encryption keys, data residency, US-only inference or HIPAA BAA"
+      ]
+    }
+  },
+  "sections": [
+    {
+      "title": "The structural split",
+      "rows": [
+        {
+          "label": "Governing contract",
+          "individual": {
+            "mark": "info",
+            "text": "Consumer Terms"
+          },
+          "team": {
+            "mark": "info",
+            "text": "Commercial Terms (Claude for Work)"
+          },
+          "enterprise": {
+            "mark": "info",
+            "text": "Commercial Terms (Claude for Work)"
+          }
+        },
+        {
+          "label": "Data controller",
+          "individual": {
+            "mark": "no",
+            "text": "Anthropic"
+          },
+          "team": {
+            "mark": "yes",
+            "text": "The customer org (Anthropic = processor)"
+          },
+          "enterprise": {
+            "mark": "yes",
+            "text": "The customer org (Anthropic = processor)"
+          }
+        },
+        {
+          "label": "Used for model training",
+          "individual": {
+            "mark": "partial",
+            "text": "Only if the user enables it, or the chat is flagged for safety review, or they opt in to a program like Trusted Tester"
+          },
+          "team": {
+            "mark": "yes",
+            "text": "No by default"
+          },
+          "enterprise": {
+            "mark": "yes",
+            "text": "No by default"
+          }
+        },
+        {
+          "label": "Who controls the training switch",
+          "individual": {
+            "mark": "no",
+            "text": "The individual user"
+          },
+          "team": {
+            "mark": "yes",
+            "text": "The organization"
+          },
+          "enterprise": {
+            "mark": "yes",
+            "text": "The organization"
+          }
+        },
+        {
+          "label": "DPA available",
+          "individual": {
+            "mark": "no",
+            "text": "No"
+          },
+          "team": {
+            "mark": "yes",
+            "text": "Yes"
+          },
+          "enterprise": {
+            "mark": "yes",
+            "text": "Yes"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Retention",
+      "rows": [
+        {
+          "label": "Deleted chats",
+          "individual": {
+            "mark": "info",
+            "text": "Out of history immediately, out of backend within 30 days"
+          },
+          "team": {
+            "mark": "info",
+            "text": "Same"
+          },
+          "enterprise": {
+            "mark": "info",
+            "text": "Same"
+          }
+        },
+        {
+          "label": "If model improvement is on",
+          "individual": {
+            "mark": "no",
+            "text": "Up to 5 years de-identified in training pipelines"
+          },
+          "team": {
+            "mark": "yes",
+            "text": "Not applicable"
+          },
+          "enterprise": {
+            "mark": "yes",
+            "text": "Not applicable"
+          }
+        },
+        {
+          "label": "Custom retention window",
+          "individual": {
+            "mark": "no",
+            "text": "No"
+          },
+          "team": {
+            "mark": "no",
+            "text": "No"
+          },
+          "enterprise": {
+            "mark": "yes",
+            "text": "Yes — admin-set, minimum 30 days"
+          }
+        },
+        {
+          "label": "Feedback (thumbs up/down)",
+          "individual": {
+            "mark": "no",
+            "text": "Stores the whole conversation for 5 years"
+          },
+          "team": {
+            "mark": "partial",
+            "text": "Same, but owners can disable org-wide"
+          },
+          "enterprise": {
+            "mark": "partial",
+            "text": "Same, but owners can disable org-wide"
+          }
+        },
+        {
+          "label": "Usage Policy violations",
+          "individual": {
+            "mark": "info",
+            "text": "2 years inputs/outputs, 7 years classification scores"
+          },
+          "team": {
+            "mark": "info",
+            "text": "Same"
+          },
+          "enterprise": {
+            "mark": "info",
+            "text": "Same"
+          }
+        },
+        {
+          "label": "Zero data retention",
+          "individual": {
+            "mark": "no",
+            "text": "Not available"
+          },
+          "team": {
+            "mark": "no",
+            "text": "Not available"
+          },
+          "enterprise": {
+            "mark": "no",
+            "text": "Not available — API / Bedrock / Vertex only"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Governance controls",
+      "rows": [
+        {
+          "label": "Central admin console",
+          "individual": {
+            "mark": "no",
+            "text": "No"
+          },
+          "team": {
+            "mark": "yes",
+            "text": "Yes"
+          },
+          "enterprise": {
+            "mark": "yes",
+            "text": "Yes"
+          }
+        },
+        {
+          "label": "SSO + domain capture",
+          "individual": {
+            "mark": "no",
+            "text": "No"
+          },
+          "team": {
+            "mark": "yes",
+            "text": "Yes"
+          },
+          "enterprise": {
+            "mark": "yes",
+            "text": "Yes"
+          }
+        },
+        {
+          "label": "SCIM provisioning",
+          "individual": {
+            "mark": "no",
+            "text": "No"
+          },
+          "team": {
+            "mark": "no",
+            "text": "No"
+          },
+          "enterprise": {
+            "mark": "yes",
+            "text": "Yes"
+          }
+        },
+        {
+          "label": "Audit logs",
+          "individual": {
+            "mark": "no",
+            "text": "No"
+          },
+          "team": {
+            "mark": "no",
+            "text": "No"
+          },
+          "enterprise": {
+            "mark": "yes",
+            "text": "Yes"
+          }
+        },
+        {
+          "label": "Compliance API",
+          "individual": {
+            "mark": "no",
+            "text": "No"
+          },
+          "team": {
+            "mark": "no",
+            "text": "No"
+          },
+          "enterprise": {
+            "mark": "yes",
+            "text": "Yes — activity logs, chat histories, file content"
+          }
+        },
+        {
+          "label": "Customer-managed encryption keys",
+          "individual": {
+            "mark": "no",
+            "text": "No"
+          },
+          "team": {
+            "mark": "no",
+            "text": "No"
+          },
+          "enterprise": {
+            "mark": "yes",
+            "text": "Yes"
+          }
+        },
+        {
+          "label": "US-only inference",
+          "individual": {
+            "mark": "no",
+            "text": "No"
+          },
+          "team": {
+            "mark": "no",
+            "text": "No"
+          },
+          "enterprise": {
+            "mark": "yes",
+            "text": "Yes"
+          }
+        },
+        {
+          "label": "EU / Turkey data residency",
+          "individual": {
+            "mark": "no",
+            "text": "No"
+          },
+          "team": {
+            "mark": "no",
+            "text": "No"
+          },
+          "enterprise": {
+            "mark": "no",
+            "text": "No"
+          }
+        },
+        {
+          "label": "HIPAA-ready with BAA",
+          "individual": {
+            "mark": "no",
+            "text": "No"
+          },
+          "team": {
+            "mark": "no",
+            "text": "No"
+          },
+          "enterprise": {
+            "mark": "partial",
+            "text": "Yes, eligible orgs"
+          }
+        }
+      ]
+    }
+  ]
+}

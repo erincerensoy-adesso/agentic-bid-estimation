@@ -1,0 +1,86 @@
+{
+  "_comment": "AI cost: one token rate per role (Claude Enterprise usage, USD per AI FTE-month) with a safety margin, and Claude plan prices. Each rate is the midpoint of the earlier min-max range; RE is set below Dev: analysts mostly write and review documents, with less agentic coding. dayRates are reserved for a later release.",
+  "tokenRates": {
+    "Architect": 2500,
+    "Dev": 1500,
+    "QA": 1500,
+    "RE": 1150,
+    "UX-UI": 750,
+    "DevOps": 1500,
+    "Delivery Manager": 450
+  },
+  "tokenCostMargin": {
+    "_comment": "Token cost is one estimate; the safe range is the estimate this share lower and higher (0.2 = ±20%).",
+    "share": 0.2
+  },
+  "pricing": {
+    "_comment": "Claude plan prices in USD, from claude.com/pricing (checked 17 November 2026; 'Price and plans are subject to change'). Seats are counted per role: in each billing month of weeksPerMonth weeks, a role needs its highest weekly AI FTE rounded up to whole people.",
+    "weeksPerMonth": 4,
+    "enterprise": {
+      "label": "Claude Enterprise (token based)",
+      "seatPerMonth": 20,
+      "minSeats": 20,
+      "note": "Seat price plus usage at API rates; usage uses the token rates per role. The 20-seat minimum applies to the organisation's contract, not per project."
+    },
+    "team": {
+      "label": "Claude Team (seat based)",
+      "minSeats": 2,
+      "maxSeats": 150,
+      "seatTypes": {
+        "standard": {
+          "name": "Standard seat",
+          "annualPerMonth": 20,
+          "monthlyPerMonth": 25
+        },
+        "premium": {
+          "name": "Premium seat (includes Claude Code)",
+          "annualPerMonth": 100,
+          "monthlyPerMonth": 125
+        }
+      },
+      "seatTypeByRole": {
+        "Delivery Manager": "standard",
+        "RE": "standard",
+        "UX-UI": "standard",
+        "Architect": "premium",
+        "QA": "premium",
+        "Dev": "premium",
+        "DevOps": "premium"
+      },
+      "note": "Min uses annual billing, max monthly billing. Seats have weekly usage limits; heavy agentic use can hit them."
+    },
+    "individual": {
+      "label": "Claude Individual (Max 5x or 20x per role)",
+      "plans": {
+        "max5x": {
+          "name": "Max 5x",
+          "perMonth": 100
+        },
+        "max20x": {
+          "name": "Max 20x",
+          "perMonth": 200
+        }
+      },
+      "planByRole": {
+        "Delivery Manager": "max5x",
+        "RE": "max5x",
+        "UX-UI": "max5x",
+        "QA": "max5x",
+        "DevOps": "max5x",
+        "Architect": "max20x",
+        "Dev": "max20x"
+      },
+      "note": "Each role gets the plan in planByRole: Architect and Dev need the higher Max 20x usage, the other roles stay on Max 5x. Monthly billing only. Individual plans are bought per person."
+    }
+  },
+  "dayRates": {
+    "_comment": "Reserved for a later release (human cost). Not used by the MVP calculation.",
+    "Architect": null,
+    "Dev": null,
+    "QA": null,
+    "RE": null,
+    "UX-UI": null,
+    "DevOps": null,
+    "Delivery Manager": null
+  }
+}

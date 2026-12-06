@@ -6,7 +6,7 @@ describe("config files", () => {
     for (const key of [
       "roles", "roleMapping", "followsProject", "pdPerMonth", "aiWeekWorkingDays", "defaultWorkingDaysPerWeek",
       "survey", "surveyGroups", "surveyScaleLabels", "surveyLinks", "weights",
-      "gainRanges", "personFactors", "slider", "modelTierFactors", "harnesses", "tokenRates", "pricing",
+      "gainRanges", "personFactors", "slider", "modelTierFactors", "harnesses", "tokenRates", "tokenCostMargin", "pricing",
     ]) expect(config, key).toHaveProperty(key);
   });
 
@@ -24,8 +24,24 @@ describe("config files", () => {
   it("has a gain range, token rate and weight for every role", () => {
     for (const role of config.roles) {
       expect(config.gainRanges[role]).toBeDefined();
-      expect(config.tokenRates[role]).toBeDefined();
+      expect(config.tokenRates[role]).toBeTypeOf("number");
+      expect(config.pricing.individual.plans[config.pricing.individual.planByRole[role]], role).toBeDefined();
       for (const q of config.survey) expect(config.weights[q.id][role]).toBeTypeOf("number");
+    }
+  });
+});
+
+describe("plan comparison", () => {
+  it("has pros, cons and a value for every plan in every row", async () => {
+    const { planComparison } = await import("../lib/config");
+    const { PLANS } = await import("../lib/pricing");
+    for (const p of PLANS) {
+      expect(planComparison.plans[p].pros.length, p).toBeGreaterThan(0);
+      expect(planComparison.plans[p].cons.length, p).toBeGreaterThan(0);
+    }
+    for (const s of planComparison.sections) for (const r of s.rows) for (const p of PLANS) {
+      expect(["yes", "no", "partial", "info"], `${r.label} / ${p}`).toContain(r[p].mark);
+      expect(r[p].text, `${r.label} / ${p}`).not.toBe("");
     }
   });
 });

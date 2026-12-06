@@ -70,10 +70,13 @@ export interface RoleResult {
   adjustedPD: number;
   pdSaved: number;
   fteMonths: number;
+  /** Token cost estimate; min and max are the estimate ∓ the safety margin (tokenCostMargin). */
+  tokenCost: number;
   tokenCostMin: number;
   tokenCostMax: number;
-  rateMin: number;
-  rateMax: number;
+  rate: number;
+  /** AI token usage of the role's delivery lines (level-of-effort lines always use 1). */
+  deliveryUsage: number;
   /**
    * Share of full AI token usage (0..1). 1 at or above the computed gain; lowering the gain with the
    * override scales usage down linearly to 0 at 1.0x (AI doing none of the work). Seats are unaffected.
@@ -103,9 +106,12 @@ export interface Totals {
   adjustedPD: number;
   pdSaved: number;
   overallGain: number;
+  tokenCost: number;
   tokenCostMin: number;
   tokenCostMax: number;
   fteMonths: number;
+  /** Baseline PD of the roles dropped from the agentic process (not in baselinePD or the AI plan). */
+  droppedPD: number;
 }
 
 export interface CalcResult {
@@ -237,10 +243,14 @@ export function missingInputs(input: CalcInput, cfg: EstimationConfig): string[]
   const t = input.timeline;
   if (!t || t.lines.length === 0) missing.push("Upload and parse the baseline timeline.");
   else {
+    const dropped = input.droppedRoles ?? [];
     const noRole = t.lines.filter((l) => !l.role).length;
-    const noCap = t.lines.filter((l) => !l.capability).length;
+    const noCap = t.lines.filter((l) => !l.capability && !(l.role && dropped.includes(l.role))).length;
     if (noRole) missing.push(`${noRole} resource line(s) have no role.`);
     if (noCap) missing.push(`${noCap} resource line(s) have no person capability.`);
+    if (noRole === 0 && t.lines.every((l) => l.role && dropped.includes(l.role))) {
+      missing.push("Every role is dropped from the agentic process; keep at least one.");
+    }
   }
   if (input.allowedModelIds.length === 0) missing.push("Select at least one allowed model.");
   if (input.allowedHarnessIds.length === 0) missing.push("Select at least one allowed harness.");
@@ -251,7 +261,7 @@ export function missingInputs(input: CalcInput, cfg: EstimationConfig): string[]
 }
 
 function emptyTotals(): Totals {
-  return { baselinePD: 0, adjustedPD: 0, pdSaved: 0, overallGain: 0, tokenCostMin: 0, tokenCostMax: 0, fteMonths: 0 };
+  return { baselinePD: 0, adjustedPD: 0, pdSaved: 0, overallGain: 0, tokenCost: 0, tokenCostMin: 0, tokenCostMax: 0, fteMonths: 0, droppedPD: 0 };
 }
 
 export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: ModelEntry[]): CalcResult {
@@ -287,7 +297,8 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
     potential[role] = gainPotential(complexity[role], role, cfg);
   }
 
-  const lines: LineResult[] = timeline.lines.map((line) => {
+  const dropped = input.droppedRoles ?? [];
+  const lines: LineResult[] = timeline.lines.filter((line) => !dropped.includes(line.role as Role)).map((line) => {
     const role = line.role as Role;
     const capability = line.capability as Capability;
     const pd = baselinePD(line.fte, timeline.workingDays);
@@ -332,6 +343,7 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
     }
   }
 
+  const margin = cfg.tokenCostMargin.share;
   const roles: RoleResult[] = [];
   for (const role of cfg.roles) {
     const rl = lines.filter((l) => l.role === role);
@@ -364,10 +376,11 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
       adjustedPD: adj,
       pdSaved: bpd - adj,
       fteMonths,
-      tokenCostMin: rate.min * fteMonths * usage,
-      tokenCostMax: rate.max * fteMonths * usage,
-      rateMin: rate.min,
-      rateMax: rate.max,
+      tokenCost: rate * fteMonths * usage,
+      tokenCostMin: rate * fteMonths * usage * (1 - margin),
+      tokenCostMax: rate * fteMonths * usage * (1 + margin),
+      rate,
+      deliveryUsage: dUsage,
       aiUsage: usage,
     });
   }
@@ -376,12 +389,17 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
   for (const r of roles) {
     totals.baselinePD += r.baselinePD;
     totals.adjustedPD += r.adjustedPD;
+    totals.tokenCost += r.tokenCost;
     totals.tokenCostMin += r.tokenCostMin;
     totals.tokenCostMax += r.tokenCostMax;
     totals.fteMonths += r.fteMonths;
   }
   totals.pdSaved = totals.baselinePD - totals.adjustedPD;
   totals.overallGain = totals.adjustedPD > EPS ? totals.baselinePD / totals.adjustedPD : 0;
+
+  totals.droppedPD = timeline.lines
+    .filter((l) => dropped.includes(l.role as Role))
+    .reduce((a, l) => a + baselinePD(l.fte, timeline.workingDays), 0);
 
   const costs = aiTimeline ? computePlanCosts(lines, roles, aiTimeline, cfg) : null;
   return { ...base, lines, roles, totals, aiTimeline, costs };

@@ -100,6 +100,7 @@ export interface GainRange {
 
 export type PricingPlan = "enterprise" | "team" | "individual";
 export type TeamSeatType = "standard" | "premium";
+export type IndividualPlan = "max5x" | "max20x";
 
 export interface PricingConfig {
   weeksPerMonth: number;
@@ -114,8 +115,8 @@ export interface PricingConfig {
   };
   individual: {
     label: string;
-    minPlan: { name: string; perMonth: number };
-    maxPlan: { name: string; perMonth: number };
+    plans: Record<IndividualPlan, { name: string; perMonth: number }>;
+    planByRole: Record<Role, IndividualPlan>;
     note: string;
   };
 }
@@ -131,7 +132,10 @@ export interface EstimationConfig {
   modelTierFactors: Record<"AI Native" | "AI Native (borderline)" | "AI Assisted" | "Not Recommended" | "Unproven", number>;
   harnesses: HarnessEntry[];
   personFactors: Record<Capability, number>;
-  tokenRates: Record<Role, { min: number; max: number }>;
+  /** USD per AI FTE-month, one rate per role. */
+  tokenRates: Record<Role, number>;
+  /** The token cost is one estimate; min and max are this share below and above it. */
+  tokenCostMargin: { share: number };
   pricing: PricingConfig;
   roleMapping: RoleMappingRule[];
   /** Level-of-effort lines that follow the project length instead of setting it. */
@@ -152,4 +156,19 @@ export interface CalcInput {
   answers: Partial<Record<QuestionId, SurveyAnswer>>;
   /** Manual gain per role (slider). Absent = use computed gain. */
   overrides: Partial<Record<Role, number>>;
+  /** Roles the operator left out of the agentic process: their lines get no AI effort, seats or tokens. */
+  droppedRoles?: Role[];
+}
+
+/** Privacy and governance comparison of the Claude plans (config/plan-comparison.json). */
+export type ComparisonMark = "yes" | "no" | "partial" | "info";
+export interface ComparisonCell { mark: ComparisonMark; text: string }
+export type ComparisonRow = { label: string } & Record<PricingPlan, ComparisonCell>;
+export interface PlanComparison {
+  asOf: string;
+  source: string;
+  sources: string[];
+  disclaimer: string;
+  plans: Record<PricingPlan, { covers: string; bestFor: string; pros: string[]; cons: string[] }>;
+  sections: { title: string; rows: ComparisonRow[] }[];
 }

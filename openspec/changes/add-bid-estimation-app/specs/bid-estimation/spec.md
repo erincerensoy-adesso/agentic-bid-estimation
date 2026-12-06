@@ -132,31 +132,97 @@ exactly when Q1 is "None".
 
 ### Requirement: AI cost by Claude plan
 The system SHALL show the AI cost under three Claude plans and let the operator choose the one that drives the headline
-cost, the role table and the report summary: Enterprise (seat fee plus token usage at the per-role token rates), Team
-(Standard or Premium seat per role; annual billing as minimum, monthly as maximum) and Individual (everyone on Max as
-minimum, everyone on Ultra / Max 20x as maximum). Plan prices live in the config.
+cost, the role table and the report summary: Enterprise (seat fee plus token usage at one token rate per role), Team
+(Standard or Premium seat per role; annual billing as minimum, monthly as maximum) and Individual (one subscription per
+role from a lookup table: Max 5x at USD 100 by default, Max 20x at USD 200 for Architect and Dev). Plan prices, the
+token rates and the plan per role live in `config/token-costs.json`.
 
-Seats SHALL be counted per role, not per resource line: the AI FTE of a role's lines is summed week by week, the AI
-timeline is cut into billing months of `weeksPerMonth` weeks, and in each month the role needs its highest weekly AI FTE
-rounded up to whole people. Seat person-months are those monthly numbers summed.
+The token cost SHALL be one estimate (AI FTE-months × token rate × AI token usage), shown with a safety range of that
+estimate ∓ `tokenCostMargin` (20%). Enterprise and Individual therefore show one figure; Team keeps its billing range.
+To be safe, the plan card and the headline SHALL also show a ±20% safety range for Individual, although its price is
+fixed (USD 4,600 shows USD 3,680 – 5,520).
 
-For the chosen plan the system SHALL show how the cost is calculated: per role the people per billing month, peak
-people, seat person-months, the looked-up price, the seat cost and, for Enterprise, AI FTE-months × token rate × AI
-token usage; and the lookup table of prices and rates the plan uses.
+The cost tables SHALL have one row per staffing line, in the order of Staffing & Skills, labelled by the line's role
+(the line title is shown small to tell lines of the same role apart); lines of dropped roles are left out. Seats SHALL
+be counted per line: the AI timeline is cut into billing months of `weeksPerMonth` weeks, and in each month a line needs
+its highest weekly AI FTE rounded up to whole people. Seat person-months are those monthly numbers summed. A role's
+token cost is split over its lines by their AI effort, so the total is unchanged.
 
-#### Scenario: Lines of one role share people
-- **WHEN** a role has three lines at 0.65, 0.65 and 1.36 AI FTE in the same weeks
-- **THEN** the role needs 3 people, not the 4 that rounding each line up would give
+For the chosen plan the system SHALL show one table, per line: the people per billing month, seat person-months, the
+price per person-month, for Enterprise the AI FTE-months, token rate, AI token usage and token cost, and the total. The
+panel keeps no other explanation, notes or lookup tables; prices and rates are in the config and the Excel report.
+
+#### Scenario: Same rows as the staffing
+- **WHEN** Staffing & Skills has 7 lines (Delivery Manager, RE, UX-UI, Dev, Dev, Dev, DevOps)
+- **THEN** each plan's calculation table has the same 7 rows in the same order
 
 #### Scenario: Team plan
-- **WHEN** the operator chooses the Team plan for the worked example (13 people, 26 seat person-months; 10 Standard, 16 Premium)
-- **THEN** the AI cost is USD 1,800 (annual billing) to USD 2,250 (monthly billing)
+- **WHEN** the operator chooses the Team plan for the worked example (14 people, 28 seat person-months; 10 Standard, 18 Premium)
+- **THEN** the AI cost is USD 2,000 (annual billing) to USD 2,500 (monthly billing)
+
+#### Scenario: Role without lines
+- **WHEN** the baseline has no Architect line
+- **THEN** no plan's calculation table shows Architect
+
+#### Scenario: Individual plan per role
+- **WHEN** the operator chooses Individual for the worked example (Architect 4 and Dev 8 seat person-months; 16 for the
+  other roles)
+- **THEN** the AI cost is exactly USD 4,000 (12 × 200 + 16 × 100)
+
+#### Scenario: Token cost safety range
+- **WHEN** a role's token cost estimate is USD 1,000
+- **THEN** its safety range is USD 800 to USD 1,200
 
 #### Scenario: Checking the calculation
 - **WHEN** the operator selects a plan
-- **THEN** the calculation table and that plan's lookup table are shown below the plan cards
+- **THEN** that plan's table is shown below the plan cards
 
 #### Scenario: Report
 - **WHEN** the Excel report is downloaded
-- **THEN** its AI Cost sheet compares all three plans with a per-role breakdown (people per month, seat person-months,
+- **THEN** its AI Cost sheet compares all three plans with a per-line breakdown (people per month, seat person-months,
   price, and seat and total cost as Excel formulas) and the lookup tables, and the Summary names the chosen plan
+
+### Requirement: Privacy and governance by Claude plan
+Next to the plan costs the system SHALL show a customer-facing security and data-protection comparison in two parts:
+a Summary (per plan a "best for" line, pros and cons) and Details (a side-by-side table of the structural split,
+retention and governance controls, each cell marked favourable, partly, not favourable or neutral). Pros and cons SHALL
+cover security, privacy and governance only, not prices, seat minimums or usage limits. The chosen plan SHALL be
+highlighted and the operator SHALL be able to choose a plan from this panel too. The content, its source and its date
+live in `config/plan-comparison.json`; the page names the sources and says terms can change.
+
+#### Scenario: Comparing the plans
+- **WHEN** the operator opens Results
+- **THEN** below the plan costs the Summary (pros and cons of Enterprise, Team and Individual) and the Details table are
+  shown, with the chosen plan highlighted, and no pro or con mentions price or seat rules
+
+#### Scenario: Choosing a plan from the comparison
+- **WHEN** the operator clicks "Team" in the comparison
+- **THEN** Team becomes the chosen plan, as if its plan card had been chosen
+
+### Requirement: Dropping a role from the agentic process
+In Staffing & Skills the operator SHALL be able to drop a role from the agentic process (for example RE when the
+baseline has a BA but the AI plan does without one). The lines of a dropped role SHALL get no AI effort, no seats and
+no token cost, SHALL NOT shape the AI timeline and SHALL NOT need a person capability. Their baseline PD SHALL be left
+out of the effort comparison and reported separately. Results and the Excel Summary SHALL name the dropped roles.
+
+#### Scenario: Dropping RE
+- **WHEN** the operator unticks RE in the Role mix
+- **THEN** RE is not in the cost tables, the BA lines disappear from the AI timeline, and
+  Results names RE and the baseline PD left out
+
+#### Scenario: Dropping the slowest line's role
+- **WHEN** the dropped role holds the slowest delivery line
+- **THEN** the next slowest line sets the AI duration, so the AI timeline can get shorter and other roles can need more
+  people per month
+
+#### Scenario: Nothing left
+- **WHEN** every role is dropped
+- **THEN** results are not available and the operator is asked to keep at least one role
+
+### Requirement: Results in two parts
+Results SHALL show the headline figures, then two parts: Human effort (Gain per role first, then the effort, inputs,
+AI timeline and resource lines) and Token costs (the AI cost by Claude plan and the security comparison).
+
+#### Scenario: Reading the results
+- **WHEN** the operator opens Results
+- **THEN** "Human effort" starts with Gain per role, and "Token costs" holds the plan costs and the comparison
