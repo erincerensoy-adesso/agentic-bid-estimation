@@ -1,16 +1,43 @@
 {
-  "_comment": "AI cost: one token rate per role (Claude Enterprise usage, USD per AI FTE-month) with a safety margin, and Claude plan prices. Each rate is the midpoint of the earlier min-max range; RE is set below Dev: analysts mostly write and review documents, with less agentic coding. dayRates are reserved for a later release.",
+  "_comment": "AI cost: Enterprise token rate per role (USD per seat person-month, min-max), multiplied by the person capability of the line; the safety range shown for the fixed-price plans; and Claude plan prices. dayRates are reserved for a later release.",
   "tokenRates": {
-    "Architect": 2500,
-    "Dev": 1500,
-    "QA": 1500,
-    "RE": 1150,
-    "UX-UI": 750,
-    "DevOps": 1500,
-    "Delivery Manager": 450
+    "_comment": "USD of tokens one person in this role uses per month (per seat person-month). PLACEHOLDERS: these values were set per AI FTE-month and must be recalibrated for seat person-months.",
+    "Architect": {
+      "min": 1500,
+      "max": 2500
+    },
+    "Dev": {
+      "min": 1000,
+      "max": 1500
+    },
+    "QA": {
+      "min": 1000,
+      "max": 1500
+    },
+    "RE": {
+      "min": 1000,
+      "max": 1500
+    },
+    "UX-UI": {
+      "min": 700,
+      "max": 1200
+    },
+    "DevOps": {
+      "min": 500,
+      "max": 1000
+    },
+    "Delivery Manager": {
+      "min": 250,
+      "max": 500
+    }
+  },
+  "capabilityTokenMultiplier": {
+    "_comment": "Token cost = seat person-months × role token rate × this multiplier for the line's person capability.",
+    "AI Native": 1,
+    "AI Adaptive": 1.25
   },
   "tokenCostMargin": {
-    "_comment": "Token cost is one estimate; the safe range is the estimate this share lower and higher (0.2 = ±20%).",
+    "_comment": "Safety range shown around the fixed Team and Individual figures (0.2 = ±20%). Enterprise's range comes from the token rates instead.",
     "share": 0.2
   },
   "pricing": {

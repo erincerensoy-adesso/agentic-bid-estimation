@@ -18,8 +18,6 @@ export interface ResourceLine {
   capability: Capability | null;
   /** FTE per baseline week, in column order (W1..Wn). */
   fte: number[];
-  /** Set by the operator: the line runs as long as the project (level of effort). Unset = decided by the config rule. */
-  followsProject?: boolean;
 }
 
 export interface Timeline {
@@ -135,9 +133,11 @@ export interface EstimationConfig {
   modelTierFactors: Record<"AI Native" | "AI Native (borderline)" | "AI Assisted" | "Not Recommended" | "Unproven", number>;
   harnesses: HarnessEntry[];
   personFactors: Record<Capability, number>;
-  /** USD per AI FTE-month, one rate per role. */
-  tokenRates: Record<Role, number>;
-  /** The token cost is one estimate; min and max are this share below and above it. */
+  /** Enterprise token cost per seat person-month: a min-max range per role. */
+  tokenRates: Record<Role, { min: number; max: number }>;
+  /** Multiplies the token rate by the person capability of the line (AI Native 1, AI Adaptive 1.25). */
+  capabilityTokenMultiplier: Record<Capability, number>;
+  /** Safety range shown around the fixed Team and Individual figures. */
   tokenCostMargin: { share: number };
   pricing: PricingConfig;
   roleMapping: RoleMappingRule[];
@@ -174,6 +174,7 @@ export interface PlanComparison {
   source: string;
   sources: string[];
   disclaimer: string;
-  plans: Record<PricingPlan, { covers: string; bestFor: string; pros: string[]; cons: string[] }>;
+  /** buildsOn: the plan whose points this one includes ("Everything in Team, plus"); null for the first plan. */
+  plans: Record<PricingPlan, { covers: string; bestFor: string; buildsOn: PricingPlan | null; pros: string[]; cons: string[] }>;
   sections: { title: string; rows: ComparisonRow[] }[];
 }

@@ -20,7 +20,7 @@ const PLAN_NAME: Record<PricingPlan, string> = {
   individual: "Claude Individual",
 };
 
-/** Safety margin on the token cost estimate, in percent. */
+/** Safety range around the fixed Team and Individual figures, in percent. */
 const marginPct = Math.round(cfg.tokenCostMargin.share * 100);
 
 const PLAN_BASIS: Record<PricingPlan, string> = {
@@ -64,10 +64,19 @@ export function PlanCards({ result, plan, billing, dispatch }: {
                 <span className="plan-dot" aria-hidden="true" />
               </span>
               <span className="plan-basis">{PLAN_BASIS[p]}</span>
-              <span className="plan-cost">
-                {fmtUSD(c.estimate)}
-              </span>
-              <span className="plan-band">±{marginPct}% safety range: {fmtUSD(safetyRange(c, cfg).min)} – {fmtUSD(safetyRange(c, cfg).max)}</span>
+              {p === "enterprise" ? (
+                <>
+                  <span className="plan-cost">
+                    {fmtUSD(c.min)} <span>to {fmtUSD(c.max)}</span>
+                  </span>
+                  <span className="plan-band">Token rates by role and skill · <strong className="est">Estimate {fmtUSD(c.estimate)}</strong></span>
+                </>
+              ) : (
+                <>
+                  <span className="plan-cost">{fmtUSD(c.estimate)}</span>
+                  <span className="plan-band">±{marginPct}% safety range: {fmtUSD(safetyRange(c, cfg).min)} – {fmtUSD(safetyRange(c, cfg).max)}</span>
+                </>
+              )}
             </button>
           );
         })}
@@ -83,10 +92,11 @@ export function PlanCards({ result, plan, billing, dispatch }: {
                 <th className="num">Price per person-month</th>
                 {plan === "enterprise" && (
                   <>
-                    <th className="num">AI FTE-months</th>
-                    <th className="num">Token rate</th>
-                    <th className="num">AI usage</th>
-                    <th className="num">Token usage</th>
+                    <th>Person capability</th>
+                    <th className="num">Token rate per person-month</th>
+                    <th className="num">Token rate per person-month with multiplier</th>
+                    <th className="num" title="The line's effort saving with AI: 1 − AI PD ÷ baseline PD. Token usage is reduced by the same share.">AI saving</th>
+                    <th className="num" title="Seat person-months × token rate per person-month with multiplier × (1 − AI saving)">Token usage</th>
                   </>
                 )}
                 <th className="num">Total</th>
@@ -104,16 +114,18 @@ export function PlanCards({ result, plan, billing, dispatch }: {
                   <td className="num">{span(r.priceMin, r.priceMax)}</td>
                   {plan === "enterprise" && (
                     <>
-                      <td className="num">{r.fteMonths.toFixed(1)}</td>
-                      <td className="num">{fmtUSD(r.tokenRate)}</td>
-                      <td className="num">{Math.round(r.aiUsage * 100)}%</td>
-                      <td className="num">{fmtUSD(r.usage)}<span className="line-sub">±{marginPct}%: {span(r.usageMin, r.usageMax)}</span></td>
+                      <td><span className={`cap-chip ${r.capability === "AI Native" ? "native" : "adaptive"}`}>{r.capability}</span></td>
+                      <td className="num">{span(r.tokenRateMin, r.tokenRateMax)}</td>
+                      <td className="num">
+                        {span(r.tokenRateMin * r.multiplier, r.tokenRateMax * r.multiplier)}
+                        <span className="line-sub">×{r.multiplier} {r.capability}</span>
+                      </td>
+                      <td className="num">{Math.round(r.aiSaving * 100)}%</td>
+                      <td className="num">{span(r.usageMin, r.usageMax)}</td>
                     </>
                   )}
                   <td className="num strong">
-                    {plan === "enterprise" ? (
-                      <>{fmtUSD(r.seatMin + r.usage)}<span className="line-sub">{span(r.min, r.max)}</span></>
-                    ) : span(r.min, r.max)}
+                    {span(r.min, r.max)}
                   </td>
                 </tr>
               ))}
@@ -126,15 +138,15 @@ export function PlanCards({ result, plan, billing, dispatch }: {
                 <td></td>
                 {plan === "enterprise" && (
                   <>
-                    <td className="num">{sum(sel.rows, "fteMonths").toFixed(1)}</td>
                     <td></td>
                     <td></td>
-                    <td className="num">{fmtUSD(sum(sel.rows, "usage"))}<span className="line-sub">±{marginPct}%: {span(sum(sel.rows, "usageMin"), sum(sel.rows, "usageMax"))}</span></td>
+                    <td></td>
+                    <td></td>
+                    <td className="num">{span(sum(sel.rows, "usageMin"), sum(sel.rows, "usageMax"))}</td>
                   </>
                 )}
                 <td className="num">
-                  {fmtUSD(sel.estimate)}
-                  {plan === "enterprise" && <span className="line-sub">{span(sel.min, sel.max)}</span>}
+                  {plan === "enterprise" ? span(sel.min, sel.max) : fmtUSD(sel.estimate)}
                 </td>
               </tr>
             </tfoot>
@@ -158,7 +170,7 @@ function MonthStrip({ values, role }: { values: number[]; role: string }) {
   );
 }
 
-function sum<K extends "usage" | "usageMin" | "usageMax" | "fteMonths">(rows: Record<K, number>[], k: K): number {
+function sum<K extends "usage" | "usageMin" | "usageMax">(rows: Record<K, number>[], k: K): number {
   return rows.reduce((a, r) => a + r[k], 0);
 }
 

@@ -62,7 +62,6 @@ export type Action =
   | { type: "setTimeline"; timeline: Timeline | null }
   | { type: "setLineRole"; lineId: string; role: Role | null }
   | { type: "setLineCapability"; lineId: string; capability: Capability | null }
-  | { type: "setLineFollowsProject"; lineId: string; follows: boolean }
   | { type: "setAllCapabilities"; capability: Capability }
   | { type: "toggleModel"; id: string; on: boolean }
   | { type: "setModels"; ids: string[] }
@@ -131,12 +130,6 @@ export function reducer(s: BidState, a: Action): BidState {
             l.id !== a.lineId ? l : a.type === "setLineRole" ? { ...l, role: a.role } : { ...l, capability: a.capability },
           ),
         },
-      };
-    case "setLineFollowsProject":
-      if (!s.timeline) return s;
-      return {
-        ...s,
-        timeline: { ...s.timeline, lines: s.timeline.lines.map((l) => (l.id !== a.lineId ? l : { ...l, followsProject: a.follows })) },
       };
     case "setAllCapabilities":
       if (!s.timeline) return s;

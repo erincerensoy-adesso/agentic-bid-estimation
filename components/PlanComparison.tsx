@@ -37,9 +37,9 @@ export function PlanComparison({ plan, dispatch }: { plan: PricingPlan; dispatch
                 <span className="pc-covers">{d.covers}</span>
               </header>
               <p className="pc-best"><b>Best for:</b> {d.bestFor}</p>
-              <h3 className="pc-h pro">Pros</h3>
+              <h3 className="pc-h pro">{d.buildsOn ? `Everything in ${PLAN_SHORT[d.buildsOn]}, plus` : "Includes"}</h3>
               <ul className="pc-list pro">{d.pros.map((t) => <li key={t}>{t}</li>)}</ul>
-              <h3 className="pc-h con">Cons</h3>
+              <h3 className="pc-h con">Not included</h3>
               <ul className="pc-list con">{d.cons.map((t) => <li key={t}>{t}</li>)}</ul>
             </article>
           );

@@ -254,7 +254,6 @@ td.notes { white-space: normal; min-width: 260px; max-width: 420px; color: var(-
 .gain-cell input[type="range"] { width: 140px; flex: none; }
 .gain-cell output { font-weight: 700; min-width: 3.2rem; font-variant-numeric: tabular-nums; }
 .gain-cell .hint { font-size: 0.75rem; color: var(--muted); }
-.usage { font-size: 0.75rem; color: var(--info-ink); background: var(--brand-tint); border-radius: 999px; padding: 0.1rem 0.5rem; white-space: nowrap; }
 
 @media (max-width: 640px) {
   .content, .topbar-inner { padding-left: 1rem; padding-right: 1rem; }
@@ -400,11 +399,6 @@ label.btn { display: inline-flex; align-items: center; gap: 0.5rem; cursor: poin
 .seg button.on { background: var(--brand); color: #fff; font-weight: 600; }
 .seg button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 .choose { display: block; font-size: 0.7rem; font-weight: 600; color: var(--warn-ink); margin-top: 4px; }
-.spark { display: flex; align-items: flex-end; gap: 2px; height: 32px; width: 280px; }
-.spark i { display: block; flex: 1 1 0; min-width: 2px; border-radius: 2px 2px 0 0; background: var(--bar-base); }
-.spark i.zero { background: var(--line); }
-.spark.strong i { background: var(--brand); }
-.spark.strong i.zero { background: var(--line); }
 .staff-table td.strong { font-weight: 600; }
 .foot-caps { font-weight: 500 !important; color: var(--ink-2); }
 
@@ -536,8 +530,6 @@ input.sr-only:focus-visible + .dropzone { outline: 2px solid var(--brand); outli
 .mstrip i { font-style: normal; font-size: 0.7rem; font-variant-numeric: tabular-nums; min-width: 16px; padding: 0 1px; height: 20px; line-height: 20px; text-align: center; border-radius: 3px; background: var(--brand-tint); color: var(--info-ink); font-weight: 600; }
 .mstrip i.zero { background: var(--line-soft); color: var(--muted); font-weight: 400; }
 
-.follows { display: flex; align-items: center; gap: 0.375rem; margin-top: 0.375rem; font-size: 0.75rem; color: var(--ink-2); cursor: pointer; }
-.follows input { margin: 0; }
 
 /* Plan comparison: pros and cons, privacy and governance rows */
 .pc-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
@@ -583,3 +575,8 @@ input.sr-only:focus-visible + .dropzone { outline: 2px solid var(--brand); outli
 .pc-part { margin: 0.5rem 0 0.75rem; font-size: 1rem; }
 .billing-toggle { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.875rem; color: var(--ink-2); cursor: pointer; min-height: 32px; }
 .billing-toggle input { margin: 0; width: 16px; height: 16px; }
+.cap-chip { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 0.1rem 0.5rem; border-radius: 999px; white-space: nowrap; }
+.cap-chip.native { background: var(--ok-bg); color: var(--ok); }
+.cap-chip.adaptive { background: var(--warn-bg); color: var(--warn-ink); }
+.est { font-weight: 700; color: var(--ink); }
+.btn.tiny.drop { color: var(--err-ink); border-color: #e9b8b8; }

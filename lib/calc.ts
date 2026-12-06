@@ -47,9 +47,11 @@ export interface LineResult {
   adjustedPD: number;
 }
 
-/** Whether a line follows the project length: the operator's choice, or else the config rule. */
-export function followsProject(line: Pick<ResourceLine, "role" | "title" | "followsProject">, cfg: EstimationConfig): boolean {
-  if (typeof line.followsProject === "boolean") return line.followsProject;
+/**
+ * Whether a line follows the project length, by the config rule (followsProject in staffing.json). A per-line choice
+ * saved by an earlier version is ignored: the operator can no longer see or change it.
+ */
+export function followsProject(line: Pick<ResourceLine, "role" | "title">, cfg: EstimationConfig): boolean {
   const rule = cfg.followsProject;
   if (!rule) return false;
   if (line.role && rule.roles.includes(line.role)) return true;
@@ -69,19 +71,8 @@ export interface RoleResult {
   followsProject: boolean;
   adjustedPD: number;
   pdSaved: number;
+  /** AI-adjusted effort in FTE-months (AI PD ÷ PD per month); shown in the report, not used for cost. */
   fteMonths: number;
-  /** Token cost estimate; min and max are the estimate ∓ the safety margin (tokenCostMargin). */
-  tokenCost: number;
-  tokenCostMin: number;
-  tokenCostMax: number;
-  rate: number;
-  /** AI token usage of the role's delivery lines (level-of-effort lines always use 1). */
-  deliveryUsage: number;
-  /**
-   * Share of full AI token usage (0..1). 1 at or above the computed gain; lowering the gain with the
-   * override scales usage down linearly to 0 at 1.0x (AI doing none of the work). Seats are unaffected.
-   */
-  aiUsage: number;
 }
 
 export interface AiTimelineLine {
@@ -106,9 +97,6 @@ export interface Totals {
   adjustedPD: number;
   pdSaved: number;
   overallGain: number;
-  tokenCost: number;
-  tokenCostMin: number;
-  tokenCostMax: number;
   fteMonths: number;
   /** Baseline PD of the roles dropped from the agentic process (not in baselinePD or the AI plan). */
   droppedPD: number;
@@ -222,16 +210,6 @@ export function harnessInEffect(allowedIds: string[], cfg: EstimationConfig): Ha
   return best;
 }
 
-/**
- * How much of full AI token usage a role still has (0..1). A gain lowered below the computed gain by an
- * override means AI does less of the work: usage falls linearly from 1 at the computed gain to 0 at 1.0x.
- * At or above the computed gain, usage is full.
- */
-export function aiUsage(appliedGain: number, computedGain: number): number {
-  if (appliedGain >= computedGain || computedGain <= 1) return 1;
-  return Math.min(1, Math.max(0, (appliedGain - 1) / (computedGain - 1)));
-}
-
 export function lineGain(potential: number, E: number, role: Role, cfg: EstimationConfig): number {
   const floor = cfg.gainRanges[role].floor;
   return floor + (potential - floor) * E;
@@ -261,7 +239,7 @@ export function missingInputs(input: CalcInput, cfg: EstimationConfig): string[]
 }
 
 function emptyTotals(): Totals {
-  return { baselinePD: 0, adjustedPD: 0, pdSaved: 0, overallGain: 0, tokenCost: 0, tokenCostMin: 0, tokenCostMax: 0, fteMonths: 0, droppedPD: 0 };
+  return { baselinePD: 0, adjustedPD: 0, pdSaved: 0, overallGain: 0, fteMonths: 0, droppedPD: 0 };
 }
 
 export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: ModelEntry[]): CalcResult {
@@ -343,7 +321,6 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
     }
   }
 
-  const margin = cfg.tokenCostMargin.share;
   const roles: RoleResult[] = [];
   for (const role of cfg.roles) {
     const rl = lines.filter((l) => l.role === role);
@@ -356,14 +333,6 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
     const override = allFollow ? undefined : input.overrides[role];
     const appliedGain = override ?? computedGain;
     const fteMonths = adj / cfg.pdPerMonth;
-    const rate = cfg.tokenRates[role];
-    // An override only changes the delivery lines, so only their token use scales with it.
-    const dl = rl.filter((l) => !l.followsProject);
-    const dBase = dl.reduce((a, l) => a + l.baselinePD, 0);
-    const dComputedAdj = dl.reduce((a, l) => a + l.baselinePD / l.modelGain, 0);
-    const dAdj = dl.reduce((a, l) => a + l.adjustedPD, 0);
-    const dUsage = override != null && dComputedAdj > EPS ? aiUsage(override, dBase / dComputedAdj) : 1;
-    const usage = adj > EPS ? (dAdj * dUsage + (adj - dAdj)) / adj : 1;
     roles.push({
       role,
       baselinePD: bpd,
@@ -376,12 +345,6 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
       adjustedPD: adj,
       pdSaved: bpd - adj,
       fteMonths,
-      tokenCost: rate * fteMonths * usage,
-      tokenCostMin: rate * fteMonths * usage * (1 - margin),
-      tokenCostMax: rate * fteMonths * usage * (1 + margin),
-      rate,
-      deliveryUsage: dUsage,
-      aiUsage: usage,
     });
   }
 
@@ -389,9 +352,6 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
   for (const r of roles) {
     totals.baselinePD += r.baselinePD;
     totals.adjustedPD += r.adjustedPD;
-    totals.tokenCost += r.tokenCost;
-    totals.tokenCostMin += r.tokenCostMin;
-    totals.tokenCostMax += r.tokenCostMax;
     totals.fteMonths += r.fteMonths;
   }
   totals.pdSaved = totals.baselinePD - totals.adjustedPD;

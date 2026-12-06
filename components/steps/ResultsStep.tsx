@@ -80,10 +80,19 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
         <div className="kpi">
           <div className="kpi-label">AI cost · {PLAN_SHORT[state.pricingPlan]}</div>
           <div className="kpi-figure">
-            <span className="kpi-cost">{fmtUSD(plan.estimate)}</span>
-            <span className="kpi-before">
-              ±{Math.round(config.tokenCostMargin.share * 100)}%: {fmtUSD(safetyRange(plan, config).min)} – {fmtUSD(safetyRange(plan, config).max)}
-            </span>
+            {plan.plan === "enterprise" ? (
+              <>
+                <span className="kpi-cost">{fmtUSD(plan.min)}</span>
+                <span className="kpi-before">to {fmtUSD(plan.max)}</span>
+              </>
+            ) : (
+              <>
+                <span className="kpi-cost">{fmtUSD(plan.estimate)}</span>
+                <span className="kpi-before">
+                  ±{Math.round(config.tokenCostMargin.share * 100)}%: {fmtUSD(safetyRange(plan, config).min)} – {fmtUSD(safetyRange(plan, config).max)}
+                </span>
+              </>
+            )}
           </div>
           <div className="kpi-sub">{plan.people} people · {plan.seatMonths} seat person-months</div>
         </div>
@@ -95,7 +104,7 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
       <section className="panel" aria-labelledby="roles-h">
         <div className="panel-title">
           <h2 id="roles-h">Gain per role</h2>
-          <p>Drag a slider to override a role’s gain ({config.slider.min}x–{config.slider.max}x). Lowering it also lowers that role’s AI token use; seats are still charged.</p>
+          <p>Drag a slider to override a role’s gain ({config.slider.min}x–{config.slider.max}x). It changes the AI effort and timeline, and through them the seats.</p>
         </div>
         <div className="table-wrap">
           <table className="roles-table">
@@ -140,11 +149,6 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
                           <span className="hint">computed {fmtGain(r.computedGain)}</span>
                         </>
                       )}
-                      {r.aiUsage < 1 && (
-                        <span className="usage" title="Lowering the gain below the computed value scales AI token usage down, to 0% at 1.0x. Seats are still charged.">
-                          AI use {Math.round(r.aiUsage * 100)}%
-                        </span>
-                      )}
                       {result.lines.some((l) => l.role === r.role && l.followsProject) && (
                         <span className="hint">
                           {result.lines.filter((l) => l.role === r.role && l.followsProject).map((l) => l.line.title).join(", ")} follows project length
@@ -155,7 +159,7 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
                   </td>
                   <td className="num">{fmtPD(r.adjustedPD)}</td>
                   <td className="num">{fmtPD(r.pdSaved)}</td>
-                  <td className="num">{fmtUSD(planRole(r.role).seatMin + planRole(r.role).usage)}</td>
+                  <td className="num">{costText(planRole(r.role), plan.plan === "enterprise")}</td>
                 </tr>
               ))}
             </tbody>
@@ -167,7 +171,7 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
                 <td>{fmtGain(totals.overallGain)}</td>
                 <td className="num">{fmtPD(totals.adjustedPD)}</td>
                 <td className="num">{fmtPD(totals.pdSaved)}</td>
-                <td className="num">{fmtUSD(plan.estimate)}</td>
+                <td className="num">{costText({ seatMin: plan.estimate, usage: 0, min: plan.min, max: plan.max }, plan.plan === "enterprise")}</td>
               </tr>
             </tfoot>
           </table>
@@ -280,6 +284,11 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
       {state.prefill.state === "running" && <p className="footnote">The RFP pre-fill is still running; survey answers may change.</p>}
     </section>
   );
+}
+
+/** Enterprise is a range (token rates by role and capability); Team and Individual are one fixed figure. */
+function costText(c: { seatMin: number; usage: number; min: number; max: number }, range: boolean): string {
+  return range ? `${fmtUSD(c.min)} – ${fmtUSD(c.max)}` : fmtUSD(c.seatMin + c.usage);
 }
 
 function Kpi({ label, before, after, unit, accent, children }: {

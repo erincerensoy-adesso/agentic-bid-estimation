@@ -1,5 +1,5 @@
 {
-  "_comment": "Security and data-protection comparison of the Claude plans, shown to the customer next to the plan costs: a summary (best for, pros, cons) and the details. Rows come from 'Claude Plan Privacy Comparison' (as published by Anthropic, October 2026). Keep pros and cons about security, privacy and governance only; prices and seat rules belong in token-costs.json. mark: yes | no | partial | info.",
+  "_comment": "Security and data-protection comparison of the Claude plans, shown to the customer next to the plan costs: a summary and the details. The summary builds up like a pricing page: each plan lists what it adds to the plan in buildsOn ('Everything in Team, plus'), then what it still lacks. Keep the points short and about security, privacy and governance only. Rows come from 'Claude Plan Privacy Comparison' (as published by Anthropic, October 2026). mark: yes | no | partial | info.",
   "asOf": "October 2026",
   "source": "Claude Plan Privacy Comparison, as published by Anthropic, October 2026",
   "sources": [
@@ -10,54 +10,57 @@
   ],
   "disclaimer": "Plans and terms are subject to change at Anthropic's discretion; verify against the sources before contractual commitments.",
   "plans": {
-    "enterprise": {
-      "covers": "Claude Enterprise",
-      "bestFor": "Customer and regulated data that needs audit trails, compliance exports and control over retention and encryption.",
+    "individual": {
+      "covers": "Claude Free, Pro, Max and Ultra",
+      "bestFor": "Personal use with no customer or confidential data.",
+      "buildsOn": null,
       "pros": [
-        "Commercial Terms: the customer organisation is the data controller, Anthropic is the processor, and a DPA is available",
-        "Not used for model training by default; the organisation controls the switch",
-        "Admin-set custom retention window (minimum 30 days)",
-        "Central admin console, SSO, domain capture and SCIM provisioning",
-        "Audit logs and a Compliance API with activity logs, chat histories and file content",
-        "Customer-managed encryption keys and US-only inference",
-        "HIPAA-ready with a BAA for eligible organisations"
+        "Chats used for model training only if the user turns it on",
+        "Deleted chats leave the backend within 30 days"
       ],
       "cons": [
-        "No EU or Turkey data residency",
-        "Zero data retention is not available (only through the API, Bedrock or Vertex)",
-        "Usage Policy violations: inputs and outputs kept 2 years, classification scores 7 years"
+        "Consumer Terms: Anthropic is the data controller",
+        "No DPA",
+        "Each user controls training; if on, data is kept up to 5 years",
+        "Feedback keeps the whole conversation for 5 years",
+        "No admin console, SSO or audit logs"
       ]
     },
     "team": {
       "covers": "Claude Team",
-      "bestFor": "Business use under a DPA where central audit logs and compliance exports are not required.",
+      "bestFor": "Business use under a DPA, without audit or compliance exports.",
+      "buildsOn": "individual",
       "pros": [
-        "Commercial Terms: the customer organisation is the data controller, Anthropic is the processor, and a DPA is available",
-        "Not used for model training by default; the organisation controls the switch",
-        "Central admin console, SSO and domain capture",
-        "Owners can stop feedback (thumbs up/down) storage for the whole organisation"
+        "Commercial Terms: your organisation is the data controller",
+        "DPA available",
+        "No model training by default; the organisation controls it",
+        "Central admin console",
+        "SSO and domain capture",
+        "Owners can turn off feedback storage for everyone"
       ],
       "cons": [
-        "No SCIM provisioning, audit logs or Compliance API",
+        "No SCIM, audit logs or Compliance API",
         "No custom retention window",
-        "No customer-managed encryption keys and no US-only inference",
-        "No EU or Turkey data residency",
-        "Not HIPAA-ready; zero data retention is not available"
+        "No customer-managed encryption keys or US-only inference",
+        "Not HIPAA-ready"
       ]
     },
-    "individual": {
-      "covers": "Claude Free, Pro, Max and Ultra",
-      "bestFor": "Personal use with no customer or confidential data.",
+    "enterprise": {
+      "covers": "Claude Enterprise",
+      "bestFor": "Customer and regulated data that needs audit trails and control over retention and encryption.",
+      "buildsOn": "team",
       "pros": [
-        "Not used for model training unless the user turns it on, the chat is flagged for safety review, or the user joins a program like Trusted Tester",
-        "Deleted chats leave the history at once and the backend within 30 days"
+        "SCIM provisioning",
+        "Audit logs",
+        "Compliance API: activity logs, chats and files",
+        "Custom retention window (minimum 30 days)",
+        "Customer-managed encryption keys",
+        "US-only inference",
+        "HIPAA-ready with a BAA (eligible organisations)"
       ],
       "cons": [
-        "Consumer Terms: Anthropic is the data controller and no DPA is available",
-        "Each user, not the organisation, controls model training; with it on, data is kept up to 5 years de-identified",
-        "Feedback stores the whole conversation for 5 years, with no organisation-wide switch",
-        "No admin console, SSO, SCIM or audit logs",
-        "No customer-managed encryption keys, data residency, US-only inference or HIPAA BAA"
+        "No EU or Turkey data residency",
+        "No zero data retention (API, Bedrock or Vertex only)"
       ]
     }
   },

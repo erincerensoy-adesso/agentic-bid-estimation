@@ -1,6 +1,7 @@
 /**
  * AI cost under three Claude plans (pure, no I/O):
- * - enterprise: seat fee plus token usage at the per-role token rate; min / max = the usage estimate ∓ the safety margin
+ * - enterprise: per seat person-month, the seat fee plus the role's token rate × the line's capability multiplier,
+ *   reduced by the line's AI saving (the same share as its human effort saving)
  * - team: seat based, Standard or Premium seat per role, at annual or monthly billing (one choice for all roles)
  * - individual: one Pro, Max or Ultra subscription per person, chosen per role (planByRole), at the same billing
  *
@@ -9,7 +10,7 @@
  * ceil(its highest weekly AI FTE in that month) people. Seat person-months = the sum over months.
  */
 import type { AiTimeline, LineResult, RoleResult } from "./calc";
-import type { Billing, EstimationConfig, PricingPlan, Role } from "./types";
+import type { Billing, Capability, EstimationConfig, PricingPlan, Role } from "./types";
 
 /** One staffing line's cost under a plan. */
 export interface PlanRoleCost {
@@ -23,18 +24,21 @@ export interface PlanRoleCost {
   seatMonths: number;
   /** People needed in each billing month of the AI timeline. */
   monthlyPeople: number[];
-  /** AI-adjusted effort in FTE-months (what the token usage is based on). */
-  fteMonths: number;
   /** Looked-up price per seat person-month (min and max are equal; kept for the report's columns). */
   priceMin: number;
   priceMax: number;
   /** Enterprise token usage inputs. */
-  tokenRate: number;
-  aiUsage: number;
+  /** The role's token rate range (USD per seat person-month) and the line's capability multiplier. */
+  tokenRateMin: number;
+  tokenRateMax: number;
+  capability: Capability;
+  multiplier: number;
+  /** The line's human effort saving (1 − AI PD ÷ baseline PD); token usage is reduced by the same share. */
+  aiSaving: number;
   /** Seat or subscription part of the cost (min and max). */
   seatMin: number;
   seatMax: number;
-  /** Token usage part (Enterprise only): the estimate, and the estimate ∓ the safety margin. */
+  /** Token usage part (Enterprise only): seat person-months × token rate × multiplier; the estimate is the midpoint. */
   usage: number;
   usageMin: number;
   usageMax: number;
@@ -99,7 +103,6 @@ export function computePlanCosts(
 ): Record<PricingPlan, PlanCost> {
   const price = (x: { annualPerMonth: number; monthlyPerMonth: number }) => (billing === "annual" ? x.annualPerMonth : x.monthlyPerMonth);
   const seats = lineSeats(lines, timeline, cfg);
-  const margin = cfg.tokenCostMargin.share;
   const months = Math.ceil(timeline.aiWeeks / cfg.pricing.weeksPerMonth - EPS);
   const p = cfg.pricing;
 
@@ -108,15 +111,18 @@ export function computePlanCosts(
       const r = roles.find((x) => x.role === l.role)!;
       const rs = seats.find((s) => s.lineId === l.line.id)!;
       const { people, seatMonths, monthly: monthlyPeople } = rs;
+      const rate = cfg.tokenRates[r.role];
+      const multiplier = cfg.capabilityTokenMultiplier[l.capability];
+      // Same saving as the human effort: a line that needs 75% fewer PD with AI also pays 75% less token usage.
+      const aiSaving = l.baselinePD > 0 ? Math.max(0, 1 - l.adjustedPD / l.baselinePD) : 0;
       // The line's share of its role's token cost: level-of-effort lines at full usage, delivery lines at the role's.
-      const fteMonths = l.adjustedPD / cfg.pdPerMonth;
-      const lineTokens = r.rate * fteMonths * (l.followsProject ? 1 : r.deliveryUsage);
+
       let priceMin = 0, priceMax = 0, usage = 0, usageMin = 0, usageMax = 0, detail = "";
       if (plan === "enterprise") {
         priceMin = priceMax = p.enterprise.seatPerMonth;
-        usage = lineTokens;
-        usageMin = lineTokens * (1 - margin);
-        usageMax = lineTokens * (1 + margin);
+        usageMin = seatMonths * rate.min * multiplier * (1 - aiSaving);
+        usageMax = seatMonths * rate.max * multiplier * (1 - aiSaving);
+        usage = (usageMin + usageMax) / 2;
         detail = "Enterprise seat + token usage";
       } else if (plan === "team") {
         const type = p.team.seatTypes[p.team.seatTypeByRole[r.role]];
@@ -130,8 +136,8 @@ export function computePlanCosts(
       const seatMin = seatMonths * priceMin;
       const seatMax = seatMonths * priceMax;
       return {
-        lineId: l.line.id, title: l.line.title, role: r.role, people, seatMonths, monthlyPeople, fteMonths, priceMin, priceMax,
-        tokenRate: r.rate, aiUsage: l.followsProject ? 1 : r.deliveryUsage,
+        lineId: l.line.id, title: l.line.title, role: r.role, people, seatMonths, monthlyPeople, priceMin, priceMax,
+        tokenRateMin: rate.min, tokenRateMax: rate.max, capability: l.capability, multiplier, aiSaving,
         seatMin, seatMax, usage, usageMin, usageMax, min: seatMin + usageMin, max: seatMax + usageMax, detail,
       };
     });
@@ -169,8 +175,8 @@ export function computePlanCosts(
 }
 
 /**
- * The ±margin range shown next to a plan's single figure, to be safe. Enterprise: the estimate with its token usage
- * ∓ the margin. Team and Individual: the fixed seat price ∓ the margin.
+ * The range shown for a plan. Enterprise: seats plus the token cost range from the rates. Team and Individual:
+ * the fixed seat price ∓ the safety margin.
  */
 export function safetyRange(c: PlanCost, cfg: EstimationConfig): { min: number; max: number } {
   if (c.plan === "enterprise") return { min: c.min, max: c.max };
