@@ -64,7 +64,7 @@ export async function buildReport(
   // Summary
   const sum = wb.addWorksheet("Summary");
   widths(sum, [34, 40]);
-  sum.addRow(["Agentic Estimation Platform — bid estimation report"]).font = { bold: true, size: 14 };
+  sum.addRow(["Bid Estimation Platform — bid estimation report"]).font = { bold: true, size: 14 };
   const kv: [string, string | number | Date, string?][] = [
     ["Bid name", input.bidName],
     ["Client", input.clientName],

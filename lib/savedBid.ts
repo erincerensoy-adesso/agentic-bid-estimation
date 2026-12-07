@@ -7,7 +7,9 @@ import ExcelJS from "exceljs";
 import type { BidState } from "./state";
 
 export const SAVED_BID_SHEET = "Saved bid";
-const MARKER = "Agentic Estimation Platform saved bid";
+const MARKER = "Bid Estimation Platform saved bid";
+/** Marker written before the app was renamed; reports carrying it still open. */
+const OLD_MARKERS = ["Agentic Estimation Platform saved bid"];
 export const SAVED_BID_VERSION = 1;
 /** Excel allows 32,767 characters per cell; the JSON is split across rows below that. */
 const CHUNK = 30000;
@@ -38,7 +40,8 @@ export async function readSavedBid(buf: Buffer | ArrayBuffer): Promise<{ bid: Sa
     throw new SavedBidError("The file could not be read as an Excel workbook.");
   }
   const ws = wb.getWorksheet(SAVED_BID_SHEET);
-  if (!ws || ws.getCell(1, 1).value !== MARKER) {
+  const marker = ws?.getCell(1, 1).value;
+  if (!ws || (marker !== MARKER && !OLD_MARKERS.includes(marker as string))) {
     throw new SavedBidError("This is not a report downloaded from this app, or it was saved before reports could be opened again.");
   }
   const version = ws.getCell(2, 2).value;
