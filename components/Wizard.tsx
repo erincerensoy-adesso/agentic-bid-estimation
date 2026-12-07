@@ -5,6 +5,7 @@ import { calculate } from "@/lib/calc";
 import { config, modelCatalog } from "@/lib/config";
 import { initialState, reducer, STORAGE_KEY } from "@/lib/state";
 import { ExportButton } from "./ExportButton";
+import { OpenReport } from "./OpenReport";
 import { BidStep } from "./steps/BidStep";
 import { ModelsStep } from "./steps/ModelsStep";
 import { ResultsStep } from "./steps/ResultsStep";
@@ -48,16 +49,18 @@ export function Wizard() {
           allowedHarnessIds: state.allowedHarnessIds,
           answers: state.answers,
           overrides: state.overrides,
+          droppedRoles: state.droppedRoles,
+          billing: state.billing,
         },
         config,
         modelCatalog,
       ),
-    [state.timeline, state.allowedModelIds, state.allowedHarnessIds, state.answers, state.overrides],
+    [state.timeline, state.allowedModelIds, state.allowedHarnessIds, state.answers, state.overrides, state.droppedRoles, state.billing],
   );
 
   const stepDone = [
     Boolean(state.bidName && state.clientName),
-    Boolean(state.timeline && state.timeline.lines.every((l) => l.role && l.capability)),
+    Boolean(state.timeline && state.timeline.lines.every((l) => l.role && (l.capability || state.droppedRoles.includes(l.role)))),
     state.allowedModelIds.length > 0 && state.allowedHarnessIds.length > 0,
     config.survey.every((q) => state.answers[q.id]?.level != null),
     result.ready,
@@ -82,6 +85,7 @@ export function Wizard() {
                 {state.clientName && <span className="bid-client"> · {state.clientName}</span>}
               </span>
             )}
+            <OpenReport state={state} dispatch={dispatch} onOpened={() => { rfpFiles.current = []; setStep(STEPS.length - 1); }} />
             <button className="btn" onClick={newBid}>New bid</button>
           </div>
         </div>

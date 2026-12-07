@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type Dispatch } from "react";
-import { activeRange, baselinePD, followsProject } from "@/lib/calc";
+import { activeRange, baselinePD } from "@/lib/calc";
 import { config } from "@/lib/config";
 import { fmtPD } from "@/lib/format";
 import { proposeRole } from "@/lib/roleMapping";
@@ -10,17 +10,6 @@ import type { Capability, Role } from "@/lib/types";
 
 const CAPS: Capability[] = ["AI Native", "AI Adaptive"];
 const int = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
-
-/** Mini bar chart of FTE per week. */
-function Spark({ values, max, label, strong }: { values: number[]; max: number; label: string; strong?: boolean }) {
-  return (
-    <span className={`spark ${strong ? "strong" : ""}`} role="img" aria-label={label}>
-      {values.map((v, i) => (
-        <i key={i} className={v ? "" : "zero"} style={{ height: v ? `${Math.max(4, Math.round((v / max) * 32))}px` : "2px" }} />
-      ))}
-    </span>
-  );
-}
 
 function Check({ ok, children }: { ok: boolean; children: React.ReactNode }) {
   return (
@@ -108,12 +97,11 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
   const weeks = t.workingDays.length;
   const pds = t.lines.map((l) => baselinePD(l.fte, t.workingDays));
   const totalPD = pds.reduce((a, b) => a + b, 0);
-  const lineMax = Math.max(0.5, ...t.lines.flatMap((l) => l.fte));
-  const totals = t.workingDays.map((_, w) => t.lines.reduce((a, l) => a + (l.fte[w] || 0), 0));
-  const totalMax = Math.max(0.5, ...totals);
   const unmapped = t.lines.filter((l) => !l.role).length;
   const auto = t.lines.filter((l) => l.role && l.role === proposeRole(l.title, config.roleMapping)).length;
-  const missingCap = t.lines.filter((l) => !l.capability).length;
+  const dropped = state.droppedRoles;
+  const isDropped = (l: (typeof t.lines)[number]) => !!l.role && dropped.includes(l.role);
+  const missingCap = t.lines.filter((l) => !l.capability && !isDropped(l)).length;
   const native = t.lines.filter((l) => l.capability === "AI Native").length;
   const adaptive = t.lines.filter((l) => l.capability === "AI Adaptive").length;
   const ready = unmapped === 0 && missingCap === 0;
@@ -181,9 +169,18 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
             <h2 id="mix-h">Role mix</h2>
             <span className="side-text">Baseline PD · lines</span>
           </div>
+          <p className="side-text mix-help">Untick a role to drop it from the agentic process: its lines get no AI effort, seats or token cost.</p>
           {mix.map((m) => (
-            <div className="mix-row" key={m.role}>
-              <span className="re-role">{m.role}</span>
+            <div className={`mix-row ${dropped.includes(m.role) ? "dropped" : ""}`} key={m.role}>
+              <label className="re-role mix-role">
+                <input
+                  type="checkbox"
+                  checked={!dropped.includes(m.role)}
+                  onChange={(e) => dispatch({ type: "setRoleDropped", role: m.role, dropped: !e.target.checked })}
+                  aria-label={`Include ${m.role} in the agentic process`}
+                />
+                {m.role}
+              </label>
               <span className="re-track"><span style={{ width: `${(m.pd / mixMax) * 100}%`, background: "var(--bar-base)" }} /></span>
               <span className="mix-val">{int.format(m.pd)} · {m.n}</span>
             </div>
@@ -197,8 +194,7 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
             <h2 id="lines-h">Resource lines</h2>
             <p>
               A line with more than 1 FTE shares one capability. If the people on a line differ, split it in Excel and upload again.
-              Lines that <strong>follow the project length</strong> (Delivery Manager, Scrum Master by default) keep their staffing
-              and do not set the AI duration.
+              Drop a role to leave it out of the agentic process: it gets no AI effort, seats or token cost.
             </p>
           </div>
           <div className="bulk">
@@ -215,9 +211,9 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
                 <th>Line</th>
                 <th>Role</th>
                 <th>Person capability</th>
-                <th>Staffing W1–W{weeks} (FTE)</th>
                 <th className="num">Weeks</th>
                 <th className="num">Baseline PD</th>
+                <th><span className="sr-only">Drop role</span></th>
               </tr>
             </thead>
             <tbody>
@@ -225,9 +221,8 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
                 const { activeWeeks } = activeRange(l.fte);
                 const proposed = proposeRole(l.title, config.roleMapping);
                 const label = `${l.title}, ${l.techDomain}`;
-                const peak = Math.max(...l.fte);
                 return (
-                  <tr key={l.id} className={!l.capability || !l.role ? "needs" : ""}>
+                  <tr key={l.id} className={isDropped(l) ? "dropped" : !l.capability || !l.role ? "needs" : ""}>
                     <td>
                       <span className="line-title">{l.title}</span>
                       <span className="line-sub">{[l.techDomain, l.name, `row ${l.row}`].filter(Boolean).join(" · ")}</span>
@@ -245,14 +240,7 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
                       <span className="line-sub">
                         {!l.role ? "No match in the title: choose a role" : l.role === proposed ? "Auto-mapped from title" : "Set by you"}
                       </span>
-                      <label className="follows" title="Level of effort: runs as long as the project, keeps its baseline staffing and does not set the AI duration.">
-                        <input
-                          type="checkbox"
-                          checked={followsProject(l, config)}
-                          onChange={(e) => dispatch({ type: "setLineFollowsProject", lineId: l.id, follows: e.target.checked })}
-                        />
-                        Follows project length
-                      </label>
+                      {isDropped(l) && <span className="badge dropped">Dropped from the agentic process</span>}
                     </td>
                     <td>
                       <div className={`seg ${!l.capability ? "open" : ""}`} role="radiogroup" aria-label={`Person capability for ${label}`}>
@@ -268,13 +256,26 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
                           </button>
                         ))}
                       </div>
-                      {!l.capability && <span className="choose">Choose one</span>}
-                    </td>
-                    <td>
-                      <Spark values={l.fte} max={lineMax} label={`Staffing over ${weeks} weeks, ${activeWeeks} active weeks, peak ${peak} FTE`} />
+                      {!l.capability && !isDropped(l) && <span className="choose">Choose one</span>}
                     </td>
                     <td className="num">{activeWeeks}</td>
                     <td className="num strong">{fmtPD(pds[i])}</td>
+                    <td>
+                      {l.role && (() => {
+                        const n = t.lines.filter((x) => x.role === l.role).length;
+                        const tip = n > 1 ? `Drops all ${n} ${l.role} lines` : `Drops the ${l.role} line`;
+                        return (
+                          <button
+                            className={`btn tiny ${isDropped(l) ? "" : "drop"}`}
+                            title={isDropped(l) ? `Bring ${l.role} back into the agentic process` : tip}
+                            aria-label={isDropped(l) ? `Restore the ${l.role} role` : `Drop the ${l.role} role (${n} line${n > 1 ? "s" : ""})`}
+                            onClick={() => dispatch({ type: "setRoleDropped", role: l.role!, dropped: !isDropped(l) })}
+                          >
+                            {isDropped(l) ? "Restore" : "Drop role"}
+                          </button>
+                        );
+                      })()}
+                    </td>
                   </tr>
                 );
               })}
@@ -286,11 +287,9 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
                 <td className="foot-caps">
                   {native} AI Native · {adaptive} AI Adaptive{missingCap ? ` · ${missingCap} open` : ""}
                 </td>
-                <td>
-                  <Spark values={totals} max={totalMax} strong label={`Total FTE per week, peaking at ${Math.max(...totals)} FTE`} />
-                </td>
                 <td className="num">{weeks}</td>
                 <td className="num">{fmtPD(totalPD)}</td>
+                <td></td>
               </tr>
             </tfoot>
           </table>

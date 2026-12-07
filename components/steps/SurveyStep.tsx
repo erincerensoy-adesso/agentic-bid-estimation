@@ -169,7 +169,7 @@ export function SurveyStep({ state, dispatch, rfpFiles }: { state: BidState; dis
                             <label
                               key={i}
                               className={`q-option ${chosen ? "chosen" : ""} ${suggested ? "suggested" : ""} ${disabled ? "disabled" : ""}`}
-                              title={disabled ? avail.reason : `${scale[i]} (score ${(i / 3).toFixed(2)})`}
+                              title={disabled ? avail.reason : `${scale[i]} (score ${config.levelScores.scores[i].toFixed(2)})`}
                             >
                               <input
                                 type="radio"

@@ -2,7 +2,7 @@ export type Role = "Delivery Manager" | "RE" | "QA" | "UX-UI" | "Architect" | "D
 export type Capability = "AI Native" | "AI Adaptive";
 export type ModelTier = "AI Native" | "AI Assisted" | "Not Recommended" | "Unproven";
 export type QuestionId = `Q${number}`;
-/** Answer level index: 0..3, scored as level / 3. */
+/** Answer level index: 0..3, scored by levelScores in config/survey.json. */
 export type Level = 0 | 1 | 2 | 3;
 export type AnswerSource = "llm" | "llm-overridden" | "operator";
 export type Confidence = "high" | "medium" | "low";
@@ -18,8 +18,6 @@ export interface ResourceLine {
   capability: Capability | null;
   /** FTE per baseline week, in column order (W1..Wn). */
   fte: number[];
-  /** Set by the operator: the line runs as long as the project (level of effort). Unset = decided by the config rule. */
-  followsProject?: boolean;
 }
 
 export interface Timeline {
@@ -100,9 +98,13 @@ export interface GainRange {
 
 export type PricingPlan = "enterprise" | "team" | "individual";
 export type TeamSeatType = "standard" | "premium";
+export type IndividualPlan = "pro" | "max" | "ultra";
+export type Billing = "monthly" | "annual";
 
 export interface PricingConfig {
   weeksPerMonth: number;
+  /** Starting value of the billing choice; it applies to Team and Individual. */
+  defaultBilling: Billing;
   enterprise: { label: string; seatPerMonth: number; minSeats: number; note: string };
   team: {
     label: string;
@@ -114,15 +116,15 @@ export interface PricingConfig {
   };
   individual: {
     label: string;
-    minPlan: { name: string; perMonth: number };
-    maxPlan: { name: string; perMonth: number };
+    plans: Record<IndividualPlan, { name: string; annualPerMonth: number; monthlyPerMonth: number }>;
+    planByRole: Record<Role, IndividualPlan>;
     note: string;
   };
 }
 
 export interface EstimationConfig {
   roles: Role[];
-  /** Per-role gain range; see the comment in config/gains.json. */
+  /** Per-role gain range; see the comment in config/role-gains.json. */
   gainRanges: Record<Role, GainRange>;
   pdPerMonth: number;
   aiWeekWorkingDays: number;
@@ -131,7 +133,12 @@ export interface EstimationConfig {
   modelTierFactors: Record<"AI Native" | "AI Native (borderline)" | "AI Assisted" | "Not Recommended" | "Unproven", number>;
   harnesses: HarnessEntry[];
   personFactors: Record<Capability, number>;
+  /** Enterprise token cost per seat person-month: a min-max range per role. */
   tokenRates: Record<Role, { min: number; max: number }>;
+  /** Multiplies the token rate by the person capability of the line (AI Native 1, AI Adaptive 1.25). */
+  capabilityTokenMultiplier: Record<Capability, number>;
+  /** Safety range shown around the fixed Team and Individual figures. */
+  tokenCostMargin: { share: number };
   pricing: PricingConfig;
   roleMapping: RoleMappingRule[];
   /** Level-of-effort lines that follow the project length instead of setting it. */
@@ -141,6 +148,8 @@ export interface EstimationConfig {
   surveyGroups: { name: string; questions: QuestionId[] }[];
   /** Plain-language name for each answer level, simplest first. */
   surveyScaleLabels: [string, string, string, string];
+  /** Complexity score of each answer level (0..1), simplest first. */
+  levelScores: { scores: [number, number, number, number] };
   surveyLinks: SurveyLink[];
   weights: Record<string, Record<Role, number>>;
 }
@@ -152,4 +161,22 @@ export interface CalcInput {
   answers: Partial<Record<QuestionId, SurveyAnswer>>;
   /** Manual gain per role (slider). Absent = use computed gain. */
   overrides: Partial<Record<Role, number>>;
+  /** Roles the operator left out of the agentic process: their lines get no AI effort, seats or tokens. */
+  droppedRoles?: Role[];
+  /** Annual or monthly prices for Team and Individual (all roles). Absent = pricing.defaultBilling. */
+  billing?: Billing;
+}
+
+/** Privacy and governance comparison of the Claude plans (config/claude-plan-comparison.json). */
+export type ComparisonMark = "yes" | "no" | "partial" | "info";
+export interface ComparisonCell { mark: ComparisonMark; text: string }
+export type ComparisonRow = { label: string } & Record<PricingPlan, ComparisonCell>;
+export interface PlanComparison {
+  asOf: string;
+  source: string;
+  sources: string[];
+  disclaimer: string;
+  /** buildsOn: the plan whose points this one includes ("Everything in Team, plus"); null for the first plan. */
+  plans: Record<PricingPlan, { covers: string; bestFor: string; buildsOn: PricingPlan | null; pros: string[]; cons: string[] }>;
+  sections: { title: string; rows: ComparisonRow[] }[];
 }

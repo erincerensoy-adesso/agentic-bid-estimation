@@ -38,15 +38,16 @@ with `zod` (structured survey pre-fill), `vitest` (tests). The chart is plain SV
 
 | Path | Contents |
 |---|---|
-| `config/*.json` | **All calculation parameters**, split by topic: `staffing.json` (roles, role mapping, lines that follow the project length), `survey.json` (questions and weights), `gains.json` (**gain range per role**), `ai-setup.json` (model tier and harness factors), `costs.json` (**token rates and Claude plan prices**). See `config/README.md`. Edit and restart. |
+| `config/*.json` | **All calculation parameters**, split by topic: `staffing.json` (roles, role mapping, lines that follow the project length), `survey.json` (questions and weights), `role-gains.json` (**gain range per role**), `model-harness-gains.json` (model tier and harness factors), `token-costs.json` (**token rate range per role per seat person-month, capability multiplier, ±20% safety range for fixed prices, Claude plan prices and the Individual plan per role**). See `config/README.md`. Edit and restart. |
 | `config/model-catalog.json` | Model catalog (spec 9.1), taken from the adFactory Model Comparison study: tier, borderline flag, vendor and origin, licence, the benchmark score that placed each model, and the study's notes. Edit to add or re-tier models. |
 | `lib/calc.ts` | Pure calculation engine (spec 6), no I/O |
-| `lib/pricing.ts` | AI cost under three Claude plans: Enterprise (seat + token usage), Team (Standard/Premium seats), Individual (Max to Ultra / Max 20x). Prices live in `pricing` in the config |
+| `lib/pricing.ts` | AI cost under three Claude plans: Enterprise (seat + token usage), Team (Standard/Premium seats), Individual (Pro, Max or Ultra per role), at annual or monthly billing. Prices live in `pricing` in the config |
 | `lib/survey.ts` | Survey consistency rules (e.g. Q1 "None" means Q2 "No integrations"), driven by `surveyLinks` in the config |
 | `lib/timelineParser.ts` | Timeline Template parser (spec 5.2) |
 | `lib/prefill.ts`, `lib/rfp.ts` | RFP text extraction and LLM survey pre-fill (spec 7) |
 | `lib/report.ts` | Excel report (spec 8.2) |
-| `app/api/*` | Server routes: `timeline`, `rfp`, `export`, `status` |
+| `lib/savedBid.ts`, `app/api/saved-bid` | Bid inputs saved in the report's hidden "Saved bid" sheet, read back by "Open report" |
+| `app/api/*` | Server routes: `timeline`, `rfp`, `export`, `saved-bid`, `status` |
 | `components/` | The five-step wizard UI |
 | `tests/` | Unit tests and the template fixture |
 

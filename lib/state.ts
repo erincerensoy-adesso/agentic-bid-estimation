@@ -1,6 +1,6 @@
 import { config } from "./config";
 import { enforceLinks, setAnswer } from "./survey";
-import type { PricingPlan } from "./types";
+import type { Billing, PricingPlan } from "./types";
 import type { AnswerSource, Capability, Level, LlmSuggestion, QuestionId, Role, SurveyAnswer, Timeline } from "./types";
 
 export interface PrefillStatus {
@@ -29,6 +29,10 @@ export interface BidState {
   overrides: Partial<Record<Role, number>>;
   /** Claude plan shown in the headline cost and the role table. */
   pricingPlan: PricingPlan;
+  /** Roles left out of the agentic process (set in Staffing & Skills). */
+  droppedRoles: Role[];
+  /** Annual or monthly prices for Team and Individual, for every role. */
+  billing: Billing;
 }
 
 export const initialState: BidState = {
@@ -43,6 +47,8 @@ export const initialState: BidState = {
   answers: {},
   overrides: {},
   pricingPlan: "enterprise",
+  droppedRoles: [],
+  billing: config.pricing.defaultBilling,
 };
 
 export type Action =
@@ -56,14 +62,15 @@ export type Action =
   | { type: "setTimeline"; timeline: Timeline | null }
   | { type: "setLineRole"; lineId: string; role: Role | null }
   | { type: "setLineCapability"; lineId: string; capability: Capability | null }
-  | { type: "setLineFollowsProject"; lineId: string; follows: boolean }
   | { type: "setAllCapabilities"; capability: Capability }
   | { type: "toggleModel"; id: string; on: boolean }
   | { type: "setModels"; ids: string[] }
   | { type: "toggleHarness"; id: string; on: boolean }
   | { type: "setAnswer"; q: QuestionId; level: Level | null }
   | { type: "setOverride"; role: Role; gain: number | null }
-  | { type: "setPricingPlan"; plan: PricingPlan };
+  | { type: "setPricingPlan"; plan: PricingPlan }
+  | { type: "setRoleDropped"; role: Role; dropped: boolean }
+  | { type: "setBilling"; billing: Billing };
 
 function sourceFor(level: Level | null, suggestion?: LlmSuggestion): AnswerSource {
   if (!suggestion) return "operator";
@@ -111,7 +118,7 @@ export function reducer(s: BidState, a: Action): BidState {
       return { ...s, answers: enforceLinks(answers, config) };
     }
     case "setTimeline":
-      return { ...s, timeline: a.timeline, overrides: {} };
+      return { ...s, timeline: a.timeline, overrides: {}, droppedRoles: [] };
     case "setLineRole":
     case "setLineCapability":
       if (!s.timeline) return s;
@@ -123,12 +130,6 @@ export function reducer(s: BidState, a: Action): BidState {
             l.id !== a.lineId ? l : a.type === "setLineRole" ? { ...l, role: a.role } : { ...l, capability: a.capability },
           ),
         },
-      };
-    case "setLineFollowsProject":
-      if (!s.timeline) return s;
-      return {
-        ...s,
-        timeline: { ...s.timeline, lines: s.timeline.lines.map((l) => (l.id !== a.lineId ? l : { ...l, followsProject: a.follows })) },
       };
     case "setAllCapabilities":
       if (!s.timeline) return s;
@@ -143,6 +144,14 @@ export function reducer(s: BidState, a: Action): BidState {
       return { ...s, answers: setAnswer(s.answers, a.q, a.level, config) };
     case "setPricingPlan":
       return { ...s, pricingPlan: a.plan };
+    case "setBilling":
+      return { ...s, billing: a.billing };
+    case "setRoleDropped": {
+      const droppedRoles = a.dropped ? [...new Set([...s.droppedRoles, a.role])] : s.droppedRoles.filter((r) => r !== a.role);
+      const overrides = { ...s.overrides };
+      if (a.dropped) delete overrides[a.role];
+      return { ...s, droppedRoles, overrides };
+    }
     case "setOverride": {
       const overrides = { ...s.overrides };
       if (a.gain == null) delete overrides[a.role];

@@ -47,9 +47,11 @@ export interface LineResult {
   adjustedPD: number;
 }
 
-/** Whether a line follows the project length: the operator's choice, or else the config rule. */
-export function followsProject(line: Pick<ResourceLine, "role" | "title" | "followsProject">, cfg: EstimationConfig): boolean {
-  if (typeof line.followsProject === "boolean") return line.followsProject;
+/**
+ * Whether a line follows the project length, by the config rule (followsProject in staffing.json). A per-line choice
+ * saved by an earlier version is ignored: the operator can no longer see or change it.
+ */
+export function followsProject(line: Pick<ResourceLine, "role" | "title">, cfg: EstimationConfig): boolean {
   const rule = cfg.followsProject;
   if (!rule) return false;
   if (line.role && rule.roles.includes(line.role)) return true;
@@ -69,16 +71,8 @@ export interface RoleResult {
   followsProject: boolean;
   adjustedPD: number;
   pdSaved: number;
+  /** AI-adjusted effort in FTE-months (AI PD ÷ PD per month); shown in the report, not used for cost. */
   fteMonths: number;
-  tokenCostMin: number;
-  tokenCostMax: number;
-  rateMin: number;
-  rateMax: number;
-  /**
-   * Share of full AI token usage (0..1). 1 at or above the computed gain; lowering the gain with the
-   * override scales usage down linearly to 0 at 1.0x (AI doing none of the work). Seats are unaffected.
-   */
-  aiUsage: number;
 }
 
 export interface AiTimelineLine {
@@ -103,9 +97,9 @@ export interface Totals {
   adjustedPD: number;
   pdSaved: number;
   overallGain: number;
-  tokenCostMin: number;
-  tokenCostMax: number;
   fteMonths: number;
+  /** Baseline PD of the roles dropped from the agentic process (not in baselinePD or the AI plan). */
+  droppedPD: number;
 }
 
 export interface CalcResult {
@@ -149,14 +143,14 @@ export function activeRange(fte: number[]): { start: number; end: number; active
   return { start, end, activeWeeks };
 }
 
-/** C(role) = Σ w·score / Σ w, range 0..1. Unanswered questions count as 0 (results are gated on completeness anyway). */
+/** C(role) = Σ w·score(level) / Σ w, range 0..1, with the scores from levelScores. Unanswered questions count as 0 (results are gated on completeness anyway). */
 export function complexityScore(role: Role, answers: CalcInput["answers"], cfg: EstimationConfig): number {
   let num = 0;
   let den = 0;
   for (const q of cfg.survey) {
     const w = cfg.weights[q.id]?.[role] ?? 0;
     const level = answers[q.id as QuestionId]?.level;
-    num += w * (level == null ? 0 : level / 3);
+    num += w * (level == null ? 0 : cfg.levelScores.scores[level]);
     den += w;
   }
   return den === 0 ? 0 : num / den;
@@ -216,16 +210,6 @@ export function harnessInEffect(allowedIds: string[], cfg: EstimationConfig): Ha
   return best;
 }
 
-/**
- * How much of full AI token usage a role still has (0..1). A gain lowered below the computed gain by an
- * override means AI does less of the work: usage falls linearly from 1 at the computed gain to 0 at 1.0x.
- * At or above the computed gain, usage is full.
- */
-export function aiUsage(appliedGain: number, computedGain: number): number {
-  if (appliedGain >= computedGain || computedGain <= 1) return 1;
-  return Math.min(1, Math.max(0, (appliedGain - 1) / (computedGain - 1)));
-}
-
 export function lineGain(potential: number, E: number, role: Role, cfg: EstimationConfig): number {
   const floor = cfg.gainRanges[role].floor;
   return floor + (potential - floor) * E;
@@ -237,10 +221,16 @@ export function missingInputs(input: CalcInput, cfg: EstimationConfig): string[]
   const t = input.timeline;
   if (!t || t.lines.length === 0) missing.push("Upload and parse the baseline timeline.");
   else {
+    const dropped = input.droppedRoles ?? [];
     const noRole = t.lines.filter((l) => !l.role).length;
-    const noCap = t.lines.filter((l) => !l.capability).length;
+    const noCap = t.lines.filter((l) => !l.capability && !(l.role && dropped.includes(l.role))).length;
     if (noRole) missing.push(`${noRole} resource line(s) have no role.`);
     if (noCap) missing.push(`${noCap} resource line(s) have no person capability.`);
+    if (noRole === 0 && t.lines.every((l) => l.role && dropped.includes(l.role))) {
+      missing.push("Every role is dropped from the agentic process; keep at least one.");
+    } else if (noRole === 0 && !t.lines.some((l) => !dropped.includes(l.role as Role) && l.fte.some((f) => f > 0))) {
+      missing.push("No kept resource line has any FTE; keep a role that is staffed.");
+    }
   }
   if (input.allowedModelIds.length === 0) missing.push("Select at least one allowed model.");
   if (input.allowedHarnessIds.length === 0) missing.push("Select at least one allowed harness.");
@@ -251,7 +241,7 @@ export function missingInputs(input: CalcInput, cfg: EstimationConfig): string[]
 }
 
 function emptyTotals(): Totals {
-  return { baselinePD: 0, adjustedPD: 0, pdSaved: 0, overallGain: 0, tokenCostMin: 0, tokenCostMax: 0, fteMonths: 0 };
+  return { baselinePD: 0, adjustedPD: 0, pdSaved: 0, overallGain: 0, fteMonths: 0, droppedPD: 0 };
 }
 
 export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: ModelEntry[]): CalcResult {
@@ -287,7 +277,8 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
     potential[role] = gainPotential(complexity[role], role, cfg);
   }
 
-  const lines: LineResult[] = timeline.lines.map((line) => {
+  const dropped = input.droppedRoles ?? [];
+  const lines: LineResult[] = timeline.lines.filter((line) => !dropped.includes(line.role as Role)).map((line) => {
     const role = line.role as Role;
     const capability = line.capability as Capability;
     const pd = baselinePD(line.fte, timeline.workingDays);
@@ -344,14 +335,6 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
     const override = allFollow ? undefined : input.overrides[role];
     const appliedGain = override ?? computedGain;
     const fteMonths = adj / cfg.pdPerMonth;
-    const rate = cfg.tokenRates[role];
-    // An override only changes the delivery lines, so only their token use scales with it.
-    const dl = rl.filter((l) => !l.followsProject);
-    const dBase = dl.reduce((a, l) => a + l.baselinePD, 0);
-    const dComputedAdj = dl.reduce((a, l) => a + l.baselinePD / l.modelGain, 0);
-    const dAdj = dl.reduce((a, l) => a + l.adjustedPD, 0);
-    const dUsage = override != null && dComputedAdj > EPS ? aiUsage(override, dBase / dComputedAdj) : 1;
-    const usage = adj > EPS ? (dAdj * dUsage + (adj - dAdj)) / adj : 1;
     roles.push({
       role,
       baselinePD: bpd,
@@ -364,11 +347,6 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
       adjustedPD: adj,
       pdSaved: bpd - adj,
       fteMonths,
-      tokenCostMin: rate.min * fteMonths * usage,
-      tokenCostMax: rate.max * fteMonths * usage,
-      rateMin: rate.min,
-      rateMax: rate.max,
-      aiUsage: usage,
     });
   }
 
@@ -376,14 +354,16 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
   for (const r of roles) {
     totals.baselinePD += r.baselinePD;
     totals.adjustedPD += r.adjustedPD;
-    totals.tokenCostMin += r.tokenCostMin;
-    totals.tokenCostMax += r.tokenCostMax;
     totals.fteMonths += r.fteMonths;
   }
   totals.pdSaved = totals.baselinePD - totals.adjustedPD;
   totals.overallGain = totals.adjustedPD > EPS ? totals.baselinePD / totals.adjustedPD : 0;
 
-  const costs = aiTimeline ? computePlanCosts(lines, roles, aiTimeline, cfg) : null;
+  totals.droppedPD = timeline.lines
+    .filter((l) => dropped.includes(l.role as Role))
+    .reduce((a, l) => a + baselinePD(l.fte, timeline.workingDays), 0);
+
+  const costs = aiTimeline ? computePlanCosts(lines, roles, aiTimeline, cfg, input.billing) : null;
   return { ...base, lines, roles, totals, aiTimeline, costs };
 }
 
