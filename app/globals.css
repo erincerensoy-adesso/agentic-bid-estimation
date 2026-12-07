@@ -42,7 +42,9 @@ a:hover { color: var(--brand-dark); }
 /* Header and steps */
 .topbar { background: var(--surface); border-bottom: 1px solid var(--line); }
 .topbar-inner { max-width: 1280px; margin: 0 auto; padding: 1rem 2rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; }
-.product { color: var(--brand); font-weight: 700; font-size: 1.125rem; letter-spacing: -0.01em; }
+.product { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+.product-mark { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 10px; background: var(--brand); color: #fff; }
+.product-name { color: var(--ink); font-weight: 700; font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.02em; }
 .topbar-meta { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
 .open-report { display: inline-flex; gap: 0.5rem; align-items: center; }
 .open-report .notice { margin: 0; }

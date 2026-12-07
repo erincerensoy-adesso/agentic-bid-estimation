@@ -77,7 +77,14 @@ export function Wizard() {
     <div className="app">
       <header className="topbar">
         <div className="topbar-inner">
-          <div className="product">Bid Estimation Platform</div>
+          <div className="product">
+            <span className="product-mark" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 20V10" /><path d="M10 20V4" /><path d="M16 20v-7" /><path d="M2 20h20" /><path d="M14 8l3-3 3 3" />
+              </svg>
+            </span>
+            <span className="product-name">Bid Estimation Platform</span>
+          </div>
           <div className="topbar-meta">
             {state.bidName && (
               <span className="bid-label">
