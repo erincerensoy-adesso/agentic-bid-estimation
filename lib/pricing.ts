@@ -18,7 +18,7 @@ export interface PlanRoleCost {
   /** The line's title in the baseline, to tell lines of the same role apart. */
   title: string;
   role: Role;
-  /** Most people the role needs in any billing month. */
+  /** Most people the line needs in any billing month. */
   people: number;
   /** Seat person-months: people needed per billing month, summed. */
   seatMonths: number;
@@ -27,7 +27,6 @@ export interface PlanRoleCost {
   /** Looked-up price per seat person-month (min and max are equal; kept for the report's columns). */
   priceMin: number;
   priceMax: number;
-  /** Enterprise token usage inputs. */
   /** The role's token rate range (USD per seat person-month) and the line's capability multiplier. */
   tokenRateMin: number;
   tokenRateMax: number;
@@ -115,7 +114,6 @@ export function computePlanCosts(
       const multiplier = cfg.capabilityTokenMultiplier[l.capability];
       // Same saving as the human effort: a line that needs 75% fewer PD with AI also pays 75% less token usage.
       const aiSaving = l.baselinePD > 0 ? Math.max(0, 1 - l.adjustedPD / l.baselinePD) : 0;
-      // The line's share of its role's token cost: level-of-effort lines at full usage, delivery lines at the role's.
 
       let priceMin = 0, priceMax = 0, usage = 0, usageMin = 0, usageMax = 0, detail = "";
       if (plan === "enterprise") {

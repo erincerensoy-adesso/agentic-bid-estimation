@@ -46,7 +46,8 @@ with `zod` (structured survey pre-fill), `vitest` (tests). The chart is plain SV
 | `lib/timelineParser.ts` | Timeline Template parser (spec 5.2) |
 | `lib/prefill.ts`, `lib/rfp.ts` | RFP text extraction and LLM survey pre-fill (spec 7) |
 | `lib/report.ts` | Excel report (spec 8.2) |
-| `app/api/*` | Server routes: `timeline`, `rfp`, `export`, `status` |
+| `lib/savedBid.ts`, `app/api/saved-bid` | Bid inputs saved in the report's hidden "Saved bid" sheet, read back by "Open report" |
+| `app/api/*` | Server routes: `timeline`, `rfp`, `export`, `saved-bid`, `status` |
 | `components/` | The five-step wizard UI |
 | `tests/` | Unit tests and the template fixture |
 

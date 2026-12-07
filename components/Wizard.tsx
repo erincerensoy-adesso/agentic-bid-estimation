@@ -5,6 +5,7 @@ import { calculate } from "@/lib/calc";
 import { config, modelCatalog } from "@/lib/config";
 import { initialState, reducer, STORAGE_KEY } from "@/lib/state";
 import { ExportButton } from "./ExportButton";
+import { OpenReport } from "./OpenReport";
 import { BidStep } from "./steps/BidStep";
 import { ModelsStep } from "./steps/ModelsStep";
 import { ResultsStep } from "./steps/ResultsStep";
@@ -84,6 +85,7 @@ export function Wizard() {
                 {state.clientName && <span className="bid-client"> · {state.clientName}</span>}
               </span>
             )}
+            <OpenReport state={state} dispatch={dispatch} onOpened={() => { rfpFiles.current = []; setStep(STEPS.length - 1); }} />
             <button className="btn" onClick={newBid}>New bid</button>
           </div>
         </div>

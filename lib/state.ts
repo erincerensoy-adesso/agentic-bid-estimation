@@ -118,7 +118,7 @@ export function reducer(s: BidState, a: Action): BidState {
       return { ...s, answers: enforceLinks(answers, config) };
     }
     case "setTimeline":
-      return { ...s, timeline: a.timeline, overrides: {} };
+      return { ...s, timeline: a.timeline, overrides: {}, droppedRoles: [] };
     case "setLineRole":
     case "setLineCapability":
       if (!s.timeline) return s;

@@ -112,12 +112,26 @@ context SHALL NOT start it.
 - **THEN** the system offers Re-run with changes and does not re-run it on its own
 
 ### Requirement: Excel report
-The system SHALL export an .xlsx named `<bid-name>_estimation_<YYYY-MM-DD>.xlsx` with Summary, Role Comparison,
+The system SHALL export an .xlsx named `<bid-name>-bid-estimation-report-<YYYY-MM-DD>.xlsx` with Summary, Role Comparison,
 Resource Lines, AI Timeline, Token Cost, Inputs and Parameters sheets, writing numbers as numbers.
 
 #### Scenario: Overrides in the report
 - **WHEN** a role gain is overridden
 - **THEN** the Role Comparison sheet marks it and keeps the computed gain alongside
+
+### Requirement: Open a saved report
+The report SHALL carry the bid's inputs in a hidden "Saved bid" sheet, and the app SHALL offer "Open report" in the
+header to upload such a report and restore the bid: names, context, RFP file names, staffing lines, roles,
+capabilities, dropped roles, models, harnesses, survey answers, overrides, plan and billing. Results are recalculated
+with the configuration in effect when the report is opened. RFP files are not stored, so only their names return.
+
+#### Scenario: Carry on with a bid later
+- **WHEN** the operator downloads the report, works on another bid, then opens the downloaded report
+- **THEN** the bid is restored after a confirmation that the current bid will be replaced, and Results shows the same figures
+
+#### Scenario: Not one of the app's reports
+- **WHEN** the operator opens an .xlsx without a saved bid
+- **THEN** the app says so and keeps the current bid
 
 ### Requirement: Survey clarity and consistency
 The survey SHALL label answers on a plain-language scale (Simplest, Moderate, Complex, Most complex) instead of raw

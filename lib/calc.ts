@@ -228,6 +228,8 @@ export function missingInputs(input: CalcInput, cfg: EstimationConfig): string[]
     if (noCap) missing.push(`${noCap} resource line(s) have no person capability.`);
     if (noRole === 0 && t.lines.every((l) => l.role && dropped.includes(l.role))) {
       missing.push("Every role is dropped from the agentic process; keep at least one.");
+    } else if (noRole === 0 && !t.lines.some((l) => !dropped.includes(l.role as Role) && l.fte.some((f) => f > 0))) {
+      missing.push("No kept resource line has any FTE; keep a role that is staffed.");
     }
   }
   if (input.allowedModelIds.length === 0) missing.push("Select at least one allowed model.");

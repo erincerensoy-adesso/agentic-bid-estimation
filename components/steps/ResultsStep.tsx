@@ -35,9 +35,9 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
       (a, r) => ({ seatMin: a.seatMin + r.seatMin, usage: a.usage + r.usage, min: a.min + r.min, max: a.max + r.max }),
       { seatMin: 0, usage: 0, min: 0, max: 0 },
     );
-  const lines = state.timeline!.lines;
+  const lines = result.lines;
   const native = lines.filter((l) => l.capability === "AI Native").length;
-  const adaptive = lines.length - native;
+  const adaptive = lines.filter((l) => l.capability === "AI Adaptive").length;
   const answered = config.survey.filter((q) => state.answers[q.id]?.level != null).length;
   const gains = result.roles.map((r) => r.appliedGain);
   const minRole = result.roles.find((r) => r.appliedGain === Math.min(...gains))!;

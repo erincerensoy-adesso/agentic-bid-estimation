@@ -2,6 +2,7 @@
 import ExcelJS from "exceljs";
 import { calculate } from "./calc";
 import { PLANS, safetyRange } from "./pricing";
+import { addSavedBidSheet } from "./savedBid";
 import { questionLabel, surveyOrder } from "./survey";
 import type { CalcInput, EstimationConfig, ModelEntry, PricingPlan, QuestionId } from "./types";
 
@@ -12,6 +13,8 @@ export interface ReportInput extends CalcInput {
   context?: string;
   /** Claude plan used for the headline AI cost; defaults to Enterprise. */
   pricingPlan?: PricingPlan;
+  /** Names of the RFP files, saved with the bid (the files themselves are never stored). */
+  rfpFileNames?: string[];
 }
 
 const PD = "#,##0.0";
@@ -77,8 +80,8 @@ export async function buildReport(
     ["Claude plan", costs[plan].label],
     ["Billing (Team and Individual)", billing === "annual" ? "Annual" : "Monthly"],
     ["AI cost (USD)", costs[plan].estimate, USD],
-    [`AI cost −${pct}% (USD)`, safetyRange(costs[plan], cfg).min, USD],
-    [`AI cost +${pct}% (USD)`, safetyRange(costs[plan], cfg).max, USD],
+    [plan === "enterprise" ? "AI cost at the lowest token rates (USD)" : `AI cost −${pct}% (USD)`, safetyRange(costs[plan], cfg).min, USD],
+    [plan === "enterprise" ? "AI cost at the highest token rates (USD)" : `AI cost +${pct}% (USD)`, safetyRange(costs[plan], cfg).max, USD],
     ...PLANS.filter((p) => p !== plan).map(
       (p) => [`Alternative: ${costs[p].label} (USD)`, Math.round(costs[p].estimate).toLocaleString("en-US")] as [string, string],
     ),
@@ -333,6 +336,22 @@ export async function buildReport(
   for (const r of cfg.roles) p.addRow([r, cfg.tokenRates[r].min, cfg.tokenRates[r].max]);
   for (const [cap, m] of Object.entries(cfg.capabilityTokenMultiplier)) p.addRow([`Token rate multiplier: ${cap}`, m]);
   p.addRow(["Safety range on Team and Individual (±)", cfg.tokenCostMargin.share]).getCell(2).numFmt = "0%";
+
+  // The inputs, hidden, so the report can be opened in the app again (lib/savedBid.ts).
+  addSavedBidSheet(wb, {
+    bidName: input.bidName,
+    clientName: input.clientName,
+    context: input.context ?? "",
+    rfpFileNames: input.rfpFileNames ?? [],
+    timeline: input.timeline,
+    allowedModelIds: input.allowedModelIds,
+    allowedHarnessIds: input.allowedHarnessIds,
+    answers: input.answers,
+    overrides: input.overrides,
+    droppedRoles: input.droppedRoles ?? [],
+    billing,
+    pricingPlan: plan,
+  }, date);
 
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

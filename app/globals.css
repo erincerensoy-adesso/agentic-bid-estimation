@@ -44,6 +44,8 @@ a:hover { color: var(--brand-dark); }
 .topbar-inner { max-width: 1280px; margin: 0 auto; padding: 1rem 2rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; }
 .product { color: var(--brand); font-weight: 700; font-size: 1.125rem; letter-spacing: -0.01em; }
 .topbar-meta { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.open-report { display: inline-flex; gap: 0.5rem; align-items: center; }
+.open-report .notice { margin: 0; }
 .bid-label { color: var(--ink); font-size: 0.875rem; font-weight: 600; }
 .bid-client { color: var(--muted); font-weight: 500; }
 .stepper { max-width: 1280px; margin: 0 auto; padding: 0 2rem; display: flex; gap: 0.25rem; overflow-x: auto; }
