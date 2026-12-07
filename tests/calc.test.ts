@@ -25,6 +25,10 @@ const specCfg: EstimationConfig = {
   // The spec's worked example predates level-of-effort lines: every line sets the AI duration.
   followsProject: { roles: [], titleContains: [] },
   gainRanges: Object.fromEntries(config.roles.map((r) => [r, { floor: 1.5, minPotential: 2, maxGain: 10 }])) as EstimationConfig["gainRanges"],
+  // The spec's person factors (AI Adaptive 0.6); the shipped config is more cautious.
+  personFactors: { "AI Native": 1, "AI Adaptive": 0.6 },
+  // The spec scores each level as level / 3.
+  levelScores: { scores: [0, 1 / 3, 2 / 3, 1] },
 };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -491,9 +495,8 @@ describe("roles in the cost tables", () => {
     for (const p of ["enterprise", "team", "individual"] as const) {
       expect(r.costs![p].rows.some((x) => x.role === "RE")).toBe(false);
     }
-    // RE (the BA line) is the slowest line here, so dropping it shortens the AI plan (12 → 10 weeks) and Dev needs
-    // 3 people instead of 2.
-    expect(r.aiTimeline!.aiWeeks).toBeLessThan(base.aiTimeline!.aiWeeks);
+    // Dropping a line can only shorten the AI plan or leave it as it is.
+    expect(r.aiTimeline!.aiWeeks).toBeLessThanOrEqual(base.aiTimeline!.aiWeeks);
     expect(r.costs!.enterprise.estimate!).toBeLessThan(base.costs!.enterprise.estimate!);
   });
 

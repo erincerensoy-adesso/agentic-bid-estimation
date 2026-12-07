@@ -284,7 +284,7 @@ export async function buildReport(
     const level = a?.level ?? null;
     inp.addRow([
       `${questionLabel(cfg, q.id)} ${q.question}`,
-      level == null ? null : level / 3,
+      level == null ? null : cfg.levelScores.scores[level],
       a?.source ?? "",
       level == null ? "" : q.levels[level],
       a?.suggestion ? `${a.suggestion.excerpt} (${a.suggestion.location}; confidence ${a.suggestion.confidence})` : "",

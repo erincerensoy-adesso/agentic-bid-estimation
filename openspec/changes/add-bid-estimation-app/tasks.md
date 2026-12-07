@@ -8,6 +8,7 @@
 - [x] 1.7 Unit tests: worked example, boundary checks, overrides, parser, report
 - [x] 1.8 README with stack and reason
 - [x] 1.12 AI cost by Claude plan (Enterprise, Team, Individual)
+- [x] 1.28 Survey level scores in config (Moderate = 0.5), AI Adaptive person factor 0.5; config files renamed to role-gains.json, model-harness-gains.json and claude-plan-comparison.json
 - [x] 1.27 Staffing & Skills: no weekly staffing chart or per-line "Follows project length"; "Drop role" button per line
 - [x] 1.26 Enterprise token usage reduced by each line's AI saving (its human effort saving), shown as a column
 - [x] 1.25 Enterprise tokens = seat person-months × role rate × capability multiplier; AI FTE-months and AI usage dropped from the cost
@@ -18,7 +19,7 @@
 - [x] 1.20 Cost tables: one row per staffing line, seats counted per line
 - [x] 1.19 Individual plan per role (Max 5x / Max 20x), one token rate per role with a ±20% safety range, config renamed to token-costs.json
 - [x] 1.18 Drop a role from the agentic process in Staffing & Skills
-- [x] 1.17 Privacy and governance pros and cons per Claude plan, from config/plan-comparison.json
+- [x] 1.17 Privacy and governance pros and cons per Claude plan, from config/claude-plan-comparison.json
 - [x] 1.16 Delivery Manager and Scrum Master follow the project length instead of setting the AI duration
 - [x] 1.15 Pool seats per role per billing month; show the plan calculation and lookup tables
 - [x] 1.14 Per-section switch showing each question's effect on role gain potential

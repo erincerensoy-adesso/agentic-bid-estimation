@@ -22,16 +22,22 @@ SHALL require the operator to set a role and a person capability (AI Native or A
 - **THEN** it is not mapped to RE
 
 ### Requirement: Gain calculation
-The system SHALL compute per-role complexity from the weighted survey and, for each role, a geometric gain potential
+The system SHALL compute per-role complexity as the weighted average of the answers' level scores (Simplest 0,
+Moderate 0.5, Complex 0.75, Most complex 1, set in `config/survey.json`) and, for each role, a geometric gain potential
 from that role's configured maximum gain (complexity 0) to its minimum potential (complexity 1). Per-line enablement
 comes from the best allowed model tier, best allowed harness and person capability, and the per-line gain is
 `floor(role) + (Potential − floor(role)) × E`; role gain is baseline PD over adjusted PD. Roles that mostly work with
 people have narrow, low ranges (Delivery Manager 1.2x–1.6x) and Dev the widest (2x–10x). Every role's minimum gain
-(floor), used when only weak models are allowed, is 1.2x.
+(floor), used when only weak models are allowed, is 1.2x. The person factor is 1.0 for AI Native and 0.5 for AI Adaptive.
 
 #### Scenario: Worked example with the spec's uniform range
-- **WHEN** the spec section 11 inputs are entered and every role uses floor 1.5x, 10x at complexity 0 and 2x at complexity 1
+- **WHEN** the spec section 11 inputs are entered, every role uses floor 1.5x, 10x at complexity 0 and 2x at complexity 1,
+  levels score level / 3 and AI Adaptive's person factor is 0.6
 - **THEN** total adjusted PD is 331.2, overall gain 4.86x, and the AI timeline is 8 weeks
+
+#### Scenario: Moderate counts as halfway
+- **WHEN** every survey answer is Moderate
+- **THEN** every role's complexity is 0.5 and its potential is the geometric midpoint of its range (Dev 4.47x)
 
 #### Scenario: People-facing roles stay low
 - **WHEN** a bid has complexity around 0.6 for every role with full enablement
@@ -196,7 +202,7 @@ plus"; Enterprise "Everything in Team, plus"; each then lists what is not includ
 retention and governance controls, each cell marked favourable, partly, not favourable or neutral). Pros and cons SHALL
 cover security, privacy and governance only, not prices, seat minimums or usage limits. The chosen plan SHALL be
 highlighted and the operator SHALL be able to choose a plan from this panel too. The content, its source and its date
-live in `config/plan-comparison.json`; the page names the sources and says terms can change.
+live in `config/claude-plan-comparison.json`; the page names the sources and says terms can change.
 
 #### Scenario: Comparing the plans
 - **WHEN** the operator opens Results

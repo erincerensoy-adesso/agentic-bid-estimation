@@ -55,6 +55,7 @@ describe("per-role gain ranges (config)", () => {
     for (const r of res.roles) if (!r.followsProject) expect(r.appliedGain).toBeCloseTo(config.gainRanges[r.role].floor, 12);
     // The Delivery Manager follows the project length: staffed as in the baseline for the whole (unchanged) plan.
     expect(res.roles.find((r) => r.role === "Delivery Manager")!.followsProject).toBe(true);
-    expect(complexityScore("Dev", answers, config)).toBeCloseTo(1 / 3, 12);
+    // Every answer at Moderate scores halfway (levelScores in config/survey.json).
+    expect(complexityScore("Dev", answers, config)).toBeCloseTo(0.5, 12);
   });
 });

@@ -2,7 +2,7 @@ export type Role = "Delivery Manager" | "RE" | "QA" | "UX-UI" | "Architect" | "D
 export type Capability = "AI Native" | "AI Adaptive";
 export type ModelTier = "AI Native" | "AI Assisted" | "Not Recommended" | "Unproven";
 export type QuestionId = `Q${number}`;
-/** Answer level index: 0..3, scored as level / 3. */
+/** Answer level index: 0..3, scored by levelScores in config/survey.json. */
 export type Level = 0 | 1 | 2 | 3;
 export type AnswerSource = "llm" | "llm-overridden" | "operator";
 export type Confidence = "high" | "medium" | "low";
@@ -124,7 +124,7 @@ export interface PricingConfig {
 
 export interface EstimationConfig {
   roles: Role[];
-  /** Per-role gain range; see the comment in config/gains.json. */
+  /** Per-role gain range; see the comment in config/role-gains.json. */
   gainRanges: Record<Role, GainRange>;
   pdPerMonth: number;
   aiWeekWorkingDays: number;
@@ -148,6 +148,8 @@ export interface EstimationConfig {
   surveyGroups: { name: string; questions: QuestionId[] }[];
   /** Plain-language name for each answer level, simplest first. */
   surveyScaleLabels: [string, string, string, string];
+  /** Complexity score of each answer level (0..1), simplest first. */
+  levelScores: { scores: [number, number, number, number] };
   surveyLinks: SurveyLink[];
   weights: Record<string, Record<Role, number>>;
 }
@@ -165,7 +167,7 @@ export interface CalcInput {
   billing?: Billing;
 }
 
-/** Privacy and governance comparison of the Claude plans (config/plan-comparison.json). */
+/** Privacy and governance comparison of the Claude plans (config/claude-plan-comparison.json). */
 export type ComparisonMark = "yes" | "no" | "partial" | "info";
 export interface ComparisonCell { mark: ComparisonMark; text: string }
 export type ComparisonRow = { label: string } & Record<PricingPlan, ComparisonCell>;

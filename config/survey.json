@@ -1,6 +1,10 @@
 {
   "_comment": "The Domain Complexity survey: questions, answer scale, groups, linked answers and the weight of each question per role.",
   "surveyScaleLabels": [ "Simplest", "Moderate", "Complex", "Most complex" ],
+  "levelScores": {
+    "_comment": "Complexity score of each answer level, simplest first, 0..1. Moderate counts as halfway: a project answered Moderate throughout sits mid-range, not in the lower third. Simplest stays 0 so a role's maxGain is still reachable.",
+    "scores": [ 0, 0.5, 0.75, 1 ]
+  },
   "surveyGroups": [
     {
       "name": "Integration",

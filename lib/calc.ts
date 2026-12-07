@@ -143,14 +143,14 @@ export function activeRange(fte: number[]): { start: number; end: number; active
   return { start, end, activeWeeks };
 }
 
-/** C(role) = Σ w·score / Σ w, range 0..1. Unanswered questions count as 0 (results are gated on completeness anyway). */
+/** C(role) = Σ w·score(level) / Σ w, range 0..1, with the scores from levelScores. Unanswered questions count as 0 (results are gated on completeness anyway). */
 export function complexityScore(role: Role, answers: CalcInput["answers"], cfg: EstimationConfig): number {
   let num = 0;
   let den = 0;
   for (const q of cfg.survey) {
     const w = cfg.weights[q.id]?.[role] ?? 0;
     const level = answers[q.id as QuestionId]?.level;
-    num += w * (level == null ? 0 : level / 3);
+    num += w * (level == null ? 0 : cfg.levelScores.scores[level]);
     den += w;
   }
   return den === 0 ? 0 : num / den;

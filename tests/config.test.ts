@@ -5,7 +5,7 @@ describe("config files", () => {
   it("merge into one configuration with every parameter the calculation uses", () => {
     for (const key of [
       "roles", "roleMapping", "followsProject", "pdPerMonth", "aiWeekWorkingDays", "defaultWorkingDaysPerWeek",
-      "survey", "surveyGroups", "surveyScaleLabels", "surveyLinks", "weights",
+      "survey", "surveyGroups", "surveyScaleLabels", "levelScores", "surveyLinks", "weights",
       "gainRanges", "personFactors", "slider", "modelTierFactors", "harnesses", "tokenRates", "capabilityTokenMultiplier", "tokenCostMargin", "pricing",
     ]) expect(config, key).toHaveProperty(key);
   });
