@@ -12,6 +12,8 @@ import { PLAN_SHORT, PlanCards } from "../PlanCosts";
 import { PLANS, safetyRange } from "@/lib/pricing";
 
 const int = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+/** Calendar months (52 weeks = 12 months), one decimal: 58 weeks → 13.4. */
+const months = (weeks: number) => (Math.round((weeks * 12 * 10) / 52) / 10).toFixed(1);
 /** FTE in staffable steps: 0.5, 1, 1.2. */
 const fmtFte = (f: number) => String(Math.round(f * 100) / 100);
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
@@ -59,6 +61,7 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
         </Kpi>
         <Kpi to="effort-duration" label="Duration" before={String(t.baselineWeeks)} after={String(t.aiWeeks)} unit="weeks">
           <strong>−{weeksSaved} weeks</strong> · {pct(weeksSaved, t.baselineWeeks)}% shorter
+          <span className="kpi-months">≈ {months(t.aiWeeks)} months, from {months(t.baselineWeeks)}</span>
         </Kpi>
         <Kpi to="effort-duration" label="Overall gain" after={fmtGain(totals.fullGain)} accent />
         <a className="kpi kpi-link kpi-cost-card" href="#token-costs" onClick={(e) => jumpTo(e, "token-costs")}>
