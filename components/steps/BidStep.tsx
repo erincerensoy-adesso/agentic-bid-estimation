@@ -7,6 +7,8 @@ import { CONTEXT_MAX, type Action, type BidState } from "@/lib/state";
 import { runPrefill } from "../runPrefill";
 
 const MAX = 50 * 1024 * 1024;
+const DOC_RE = /\.(pdf|docx|pptx|xlsx)$/i;
+const DOC_ACCEPT = ".pdf,.docx,.pptx,.xlsx";
 
 const NEXT = [
   { num: 2, title: "Staffing & Skills", text: "Upload the manual, no-AI staffing plan and set each line’s person capability." },
@@ -19,34 +21,62 @@ function size(bytes: number): string {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-export function BidStep({ state, dispatch, rfpFiles, onGoTo }: {
+export function BidStep({ state, dispatch, rfpFiles, contextFiles, onGoTo }: {
   state: BidState;
   dispatch: Dispatch<Action>;
   rfpFiles: RefObject<File[]>;
+  contextFiles: RefObject<File[]>;
   onGoTo: (step: number) => void;
 }) {
   const [fileError, setFileError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const inputId = useId();
   const ctxId = useId();
+  const ctxFileId = useId();
+  const [ctxFileError, setCtxFileError] = useState<string | null>(null);
   const inMemory = rfpFiles.current ?? [];
+  const ctxInMemory = contextFiles.current ?? [];
   const running = state.prefill.state === "running";
   const ctx = state.context.trim();
-  const hasSource = inMemory.length > 0 || ctx !== "";
+  const hasSource = inMemory.length > 0 || ctxInMemory.length > 0 || ctx !== "";
   const canRun = hasSource && !running;
   const done = state.prefill.state === "done";
   // Files or context changed since the last finished run.
   const changed =
     done &&
     ((state.prefill.context ?? "") !== ctx ||
-      (state.prefill.files ?? []).join("\n") !== inMemory.map((f) => f.name).join("\n"));
-  const run = () => void runPrefill(inMemory, state.context, dispatch);
+      (state.prefill.files ?? []).join("\n") !== inMemory.map((f) => f.name).join("\n") ||
+      (state.prefill.contextFiles ?? []).join("\n") !== ctxInMemory.map((f) => f.name).join("\n"));
+  const run = () => void runPrefill(inMemory, ctxInMemory, state.context, dispatch);
+
+  /** Context documents are added to the current set (same names replace), unlike the RFP upload. */
+  function acceptContextFiles(files: File[]) {
+    if (files.length === 0) return;
+    const bad = files.filter((f) => !DOC_RE.test(f.name));
+    if (bad.length) {
+      setCtxFileError(`Only PDF, DOCX, PPTX and XLSX files are accepted: ${bad.map((f) => f.name).join(", ")}${bad.some((f) => /\.(ppt|doc)$/i.test(f.name)) ? ". Save old PPT or DOC files as PPTX or DOCX first." : ""}`);
+      return;
+    }
+    const next = [...ctxInMemory.filter((f) => !files.some((n) => n.name === f.name)), ...files];
+    if ([...next, ...inMemory].reduce((a, f) => a + f.size, 0) > MAX) {
+      setCtxFileError("The RFP and context files exceed the 50 MB total limit.");
+      return;
+    }
+    setCtxFileError(null);
+    contextFiles.current = next;
+    dispatch({ type: "setContextFiles", names: next.map((f) => f.name) });
+  }
+
+  function removeContextFile(name: string) {
+    contextFiles.current = ctxInMemory.filter((f) => f.name !== name);
+    dispatch({ type: "setContextFiles", names: state.contextFileNames.filter((n) => n !== name) });
+  }
 
   function acceptFiles(files: File[]) {
     if (files.length === 0) return;
-    const bad = files.filter((f) => !/\.(pdf|docx|xlsx)$/i.test(f.name));
+    const bad = files.filter((f) => !DOC_RE.test(f.name));
     if (bad.length) {
-      setFileError(`Only PDF, DOCX and XLSX files are accepted: ${bad.map((f) => f.name).join(", ")}`);
+      setFileError(`Only PDF, DOCX, PPTX and XLSX files are accepted: ${bad.map((f) => f.name).join(", ")}`);
       return;
     }
     if (files.reduce((a, f) => a + f.size, 0) > MAX) {
@@ -97,14 +127,14 @@ export function BidStep({ state, dispatch, rfpFiles, onGoTo }: {
         <section className="panel rfp-card" aria-labelledby="rfp-h">
           <div className="panel-title">
             <h2 id="rfp-h">RFP and context</h2>
-            <p>PDF, DOCX or XLSX, one or more files, 50 MB in total. Read once, never stored.</p>
+            <p>PDF, DOCX, PPTX or XLSX, one or more files, 50 MB in total. Read once, never stored.</p>
           </div>
 
           <input
             id={inputId}
             className="sr-only"
             type="file"
-            accept=".pdf,.docx,.xlsx"
+            accept={DOC_ACCEPT}
             multiple
             onChange={(e) => { acceptFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }}
           />
@@ -162,6 +192,47 @@ export function BidStep({ state, dispatch, rfpFiles, onGoTo }: {
             <p id={`${ctxId}-count`} className="side-text small context-count">
               {state.context.length.toLocaleString("en-US")} / {CONTEXT_MAX.toLocaleString("en-US")} characters
             </p>
+
+            <div className="context-docs">
+              <input
+                id={ctxFileId}
+                className="sr-only"
+                type="file"
+                accept={DOC_ACCEPT}
+                multiple
+                onChange={(e) => { acceptContextFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }}
+              />
+              <label htmlFor={ctxFileId} className="btn ghost small context-add"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => { e.preventDefault(); acceptContextFiles(Array.from(e.dataTransfer.files)); }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5" />
+                </svg>
+                Add context documents
+              </label>
+              <span className="side-text small">PDF, DOCX, PPTX or XLSX: meeting notes, client decks, earlier proposals. Read once with the RFP, never stored.</span>
+            </div>
+            {ctxFileError && <div className="notice error">{ctxFileError}</div>}
+            {state.contextFileNames.length > 0 && (
+              <ul className="rfp-list" aria-label="Context documents">
+                {state.contextFileNames.map((name) => {
+                  const f = ctxInMemory.find((x) => x.name === name);
+                  const ext = name.split(".").pop()?.toUpperCase() ?? "";
+                  return (
+                    <li key={name}>
+                      <span className="ext" aria-hidden="true">{ext}</span>
+                      <span className="rfp-meta">
+                        <strong>{name}</strong>
+                        <span>{f ? size(f.size) : "Add it again to re-run the pre-fill after a page reload"}</span>
+                      </span>
+                      <button className="icon-btn" onClick={() => removeContextFile(name)} aria-label={`Remove ${name}`}>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12" /><path d="M18 6L6 18" /></svg>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
 
           <div className="prefill-action">

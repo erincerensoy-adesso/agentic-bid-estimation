@@ -97,7 +97,9 @@ function QuestionEffect({ id, answers, chosen, disabled }: {
   );
 }
 
-export function SurveyStep({ state, dispatch, rfpFiles }: { state: BidState; dispatch: Dispatch<Action>; rfpFiles: RefObject<File[]> }) {
+export function SurveyStep({ state, dispatch, rfpFiles, contextFiles }: {
+  state: BidState; dispatch: Dispatch<Action>; rfpFiles: RefObject<File[]>; contextFiles: RefObject<File[]>;
+}) {
   const scale = config.surveyScaleLabels;
   const byId = new Map(config.survey.map((q) => [q.id, q]));
   const answered = config.survey.filter((q) => state.answers[q.id]?.level != null).length;
@@ -111,7 +113,9 @@ export function SurveyStep({ state, dispatch, rfpFiles }: { state: BidState; dis
     if (s === "missing") counts.missing++;
   }
   const [showEffect, setShowEffect] = useState<Record<string, boolean>>({});
-  const canRerun = ((rfpFiles.current?.length ?? 0) > 0 || state.context.trim() !== "") && state.prefill.state !== "running";
+  const canRerun =
+    ((rfpFiles.current?.length ?? 0) > 0 || (contextFiles.current?.length ?? 0) > 0 || state.context.trim() !== "") &&
+    state.prefill.state !== "running";
 
   return (
     <section>
@@ -255,7 +259,7 @@ export function SurveyStep({ state, dispatch, rfpFiles }: { state: BidState; dis
               <div className="c-miss"><dt>Not in RFP</dt><dd>{counts.missing}</dd></div>
             </dl>
             <PrefillNotice status={state.prefill} />
-            <button className="btn icon" disabled={!canRerun} onClick={() => void runPrefill(rfpFiles.current ?? [], state.context, dispatch)}>
+            <button className="btn icon" disabled={!canRerun} onClick={() => void runPrefill(rfpFiles.current ?? [], contextFiles.current ?? [], state.context, dispatch)}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M20 12a8 8 0 1 1-2.3-5.6" /><path d="M20 4v5h-5" />
               </svg>

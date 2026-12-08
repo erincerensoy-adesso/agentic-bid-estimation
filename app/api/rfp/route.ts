@@ -11,20 +11,23 @@ export const maxDuration = 300;
 export async function POST(req: Request) {
   const form = await req.formData();
   const files = form.getAll("files").filter((f): f is File => f instanceof File);
+  const contextFiles = form.getAll("contextFiles").filter((f): f is File => f instanceof File);
   const raw = form.get("context");
   const context = typeof raw === "string" ? raw.trim() : "";
-  if (files.length === 0 && !context) return Response.json({ error: "Upload an RFP or write some context first." }, { status: 400 });
+  if (files.length === 0 && contextFiles.length === 0 && !context) return Response.json({ error: "Upload an RFP or write some context first." }, { status: 400 });
   if (context.length > CONTEXT_MAX) {
     return Response.json({ error: `The context is longer than ${CONTEXT_MAX.toLocaleString("en-US")} characters.` }, { status: 413 });
   }
-  const total = files.reduce((a, f) => a + f.size, 0);
+  const total = [...files, ...contextFiles].reduce((a, f) => a + f.size, 0);
   if (total > RFP_MAX_TOTAL_BYTES) {
-    return Response.json({ error: "The RFP files exceed the 50 MB total limit." }, { status: 413 });
+    return Response.json({ error: "The RFP and context files exceed the 50 MB total limit." }, { status: 413 });
   }
 
   const docs: RfpDocument[] = [];
+  const contextDocs: RfpDocument[] = [];
   try {
     for (const f of files) docs.push(await extractRfpText(f.name, new Uint8Array(await f.arrayBuffer())));
+    for (const f of contextFiles) contextDocs.push(await extractRfpText(f.name, new Uint8Array(await f.arrayBuffer())));
   } catch (e) {
     const msg = e instanceof RfpError ? e.message : "Text could not be extracted from the RFP.";
     if (!(e instanceof RfpError)) console.error(e);
@@ -36,7 +39,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const suggestions = await prefillSurvey(docs, config, context);
+    const suggestions = await prefillSurvey(docs, config, context, contextDocs);
     return Response.json({ suggestions });
   } catch (e) {
     let msg = "The RFP pre-fill failed. Answer the survey manually.";

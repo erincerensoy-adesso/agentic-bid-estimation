@@ -8,6 +8,7 @@
 - [x] 1.7 Unit tests: worked example, boundary checks, overrides, parser, report
 - [x] 1.8 README with stack and reason
 - [x] 1.12 AI cost by Claude plan (Enterprise, Team, Individual)
+- [x] 1.41 Context documents (PDF, DOCX, PPTX, XLSX) in the Context field; PPTX extraction for RFP and context
 - [x] 1.40 One FTE per line in 10% steps, the line shortened to the weeks it needs (staffLine); clearer effort column
 - [x] 1.39 Chart legend toggles (Baseline = traditional staffing, AI plan = agentic roles, Details); gain slider per line
 - [x] 1.38 Staffable FTE (5% steps, min 20%, fteRounding) counted in AI PD; gain slider per role up to its maxGain; Summary page with clickable cards

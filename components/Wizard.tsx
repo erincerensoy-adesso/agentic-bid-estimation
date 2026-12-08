@@ -20,6 +20,7 @@ export function Wizard() {
   const [loaded, setLoaded] = useState(false);
   /** RFP files live only in memory so the pre-fill can be re-run; they are never persisted. */
   const rfpFiles = useRef<File[]>([]);
+  const contextFiles = useRef<File[]>([]);
 
   useEffect(() => {
     try {
@@ -70,6 +71,7 @@ export function Wizard() {
   function newBid() {
     if (!confirm("Start a new bid? The current bid will be cleared from this browser.")) return;
     rfpFiles.current = [];
+    contextFiles.current = [];
     dispatch({ type: "reset" });
     setStep(0);
   }
@@ -93,7 +95,7 @@ export function Wizard() {
                 {state.clientName && <span className="bid-client"> · {state.clientName}</span>}
               </span>
             )}
-            <OpenReport state={state} dispatch={dispatch} onOpened={() => { rfpFiles.current = []; setStep(STEPS.length - 1); }} />
+            <OpenReport state={state} dispatch={dispatch} onOpened={() => { rfpFiles.current = []; contextFiles.current = []; setStep(STEPS.length - 1); }} />
             <button className="btn" onClick={newBid}>New bid</button>
           </div>
         </div>
@@ -116,10 +118,10 @@ export function Wizard() {
       <main className="content">
         {!loaded ? null : (
           <>
-            {step === 0 && <BidStep state={state} dispatch={dispatch} rfpFiles={rfpFiles} onGoTo={setStep} />}
+            {step === 0 && <BidStep state={state} dispatch={dispatch} rfpFiles={rfpFiles} contextFiles={contextFiles} onGoTo={setStep} />}
             {step === 1 && <TimelineStep state={state} dispatch={dispatch} />}
             {step === 2 && <ModelsStep state={state} dispatch={dispatch} result={result} />}
-            {step === 3 && <SurveyStep state={state} dispatch={dispatch} rfpFiles={rfpFiles} />}
+            {step === 3 && <SurveyStep state={state} dispatch={dispatch} rfpFiles={rfpFiles} contextFiles={contextFiles} />}
             {step === 4 && <ResultsStep state={state} dispatch={dispatch} result={result} />}
           </>
         )}

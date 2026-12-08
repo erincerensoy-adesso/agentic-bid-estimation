@@ -54,7 +54,7 @@ describe("Excel report", () => {
     timeline.lines = timeline.lines.map((l, i) => ({ ...l, capability: i % 2 ? "AI Adaptive" : "AI Native" }));
     const answers = Object.fromEntries(config.survey.map((q, i) => [q.id as QuestionId, { level: (i % 2 ? 2 : 1) as 1 | 2, source: "operator" as const }]));
     const input = {
-      bidName: "Acme Portal", clientName: "Acme", context: "x".repeat(70_000), rfpFileNames: ["rfp.pdf"],
+      bidName: "Acme Portal", clientName: "Acme", context: "x".repeat(70_000), rfpFileNames: ["rfp.pdf"], contextFileNames: ["kickoff.pptx"],
       timeline, allowedModelIds: ["claude-opus-5"], allowedHarnessIds: ["aifactory-claude-code"], answers,
       overrides: { QA: 3 }, lineOverrides: { [timeline.lines[1].id]: 2.5 }, droppedLineIds: [timeline.lines[0].id], billing: "annual" as const, pricingPlan: "team" as const,
     };

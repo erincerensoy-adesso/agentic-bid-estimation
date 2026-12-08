@@ -15,6 +15,7 @@ export interface ReportInput extends CalcInput {
   pricingPlan?: PricingPlan;
   /** Names of the RFP files, saved with the bid (the files themselves are never stored). */
   rfpFileNames?: string[];
+  contextFileNames?: string[];
 }
 
 const PD = "#,##0.0";
@@ -359,6 +360,7 @@ export async function buildReport(
     clientName: input.clientName,
     context: input.context ?? "",
     rfpFileNames: input.rfpFileNames ?? [],
+    contextFileNames: input.contextFileNames ?? [],
     timeline: input.timeline,
     allowedModelIds: input.allowedModelIds,
     allowedHarnessIds: input.allowedHarnessIds,

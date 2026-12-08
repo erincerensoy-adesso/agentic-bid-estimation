@@ -22,6 +22,7 @@ export function ExportButton({ state, result }: { state: BidState; result: CalcR
           context: state.context,
           clientName: state.clientName,
           rfpFileNames: state.rfpFileNames,
+          contextFileNames: state.contextFileNames,
           timeline: state.timeline,
           allowedModelIds: state.allowedModelIds,
           allowedHarnessIds: state.allowedHarnessIds,

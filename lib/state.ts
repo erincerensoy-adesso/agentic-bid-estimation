@@ -10,6 +10,8 @@ export interface PrefillStatus {
   context?: string;
   /** The RFP file names the last finished run used, to flag later changes. */
   files?: string[];
+  /** The context document names the last finished run used. */
+  contextFiles?: string[];
 }
 
 /** Longest bid context accepted, in characters. */
@@ -19,6 +21,8 @@ export interface BidState {
   bidName: string;
   clientName: string;
   rfpFileNames: string[];
+  /** Documents added to the context (PDF, DOCX, PPTX, XLSX); the files stay in memory, like the RFP. */
+  contextFileNames: string[];
   /** Free-text bid context from the team (client background, constraints, call notes). Sent to the pre-fill with the RFP. */
   context: string;
   prefill: PrefillStatus;
@@ -41,6 +45,7 @@ export const initialState: BidState = {
   bidName: "",
   clientName: "",
   rfpFileNames: [],
+  contextFileNames: [],
   context: "",
   prefill: { state: "idle" },
   timeline: null,
@@ -59,6 +64,7 @@ export type Action =
   | { type: "load"; state: BidState }
   | { type: "setMeta"; bidName?: string; clientName?: string }
   | { type: "setRfpFiles"; names: string[] }
+  | { type: "setContextFiles"; names: string[] }
   | { type: "setContext"; context: string }
   | { type: "setPrefill"; status: PrefillStatus }
   | { type: "applySuggestions"; suggestions: Record<string, LlmSuggestion | "not_found"> }
@@ -121,6 +127,8 @@ export function reducer(s: BidState, a: Action): BidState {
       return { ...s, bidName: a.bidName ?? s.bidName, clientName: a.clientName ?? s.clientName };
     case "setRfpFiles":
       return { ...s, rfpFileNames: a.names };
+    case "setContextFiles":
+      return { ...s, contextFileNames: a.names };
     case "setContext":
       return { ...s, context: a.context.slice(0, CONTEXT_MAX) };
     case "setPrefill":

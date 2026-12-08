@@ -61,14 +61,20 @@ the gain of every line of that role, with a Reset control.
 - **THEN** the AI timeline duration is recomputed from that override
 
 ### Requirement: RFP survey pre-fill
-The system SHALL extract RFP text on the server from PDF, DOCX and XLSX files (an XLSX as every non-empty row of
-each visible sheet, marked by sheet and row so answers can cite them) and ask an Opus-level model, configured by environment, to answer each
+The system SHALL extract RFP text on the server from PDF, DOCX, PPTX and XLSX files (an XLSX as every non-empty row of
+each visible sheet, marked by sheet and row so answers can cite them; a PPTX as each slide's text and speaker notes,
+marked by slide) and ask an Opus-level model, configured by environment, to answer each
 survey question from the RFP only, returning a level with confidence, excerpt and location, or not_found, and SHALL
 continue manually if the call fails.
 
 #### Scenario: Requirements in a spreadsheet
 - **WHEN** the operator uploads the RFP's requirement list as an .xlsx
 - **THEN** its visible sheets are read row by row, and a suggestion's location names the sheet and row
+
+#### Scenario: Context documents
+- **WHEN** the operator adds documents to the Context field (PDF, DOCX, PPTX or XLSX, e.g. a kick-off deck)
+- **THEN** they are read in memory with the RFP, passed to the pre-fill as context under their file names, never
+  stored, and an old PPT or DOC file is refused with a hint to save it as PPTX or DOCX
 
 #### Scenario: Pre-fill unavailable
 - **WHEN** no API key is configured or the call fails
