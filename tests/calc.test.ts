@@ -24,6 +24,10 @@ const specCfg: EstimationConfig = {
   capabilityTokenMultiplier: { "AI Native": 1, "AI Adaptive": 1 },
   // The spec's worked example predates level-of-effort lines: every line sets the AI duration.
   followsProject: { roles: [], titleContains: [] },
+  // The spec's worked example: the slowest delivery line sets the AI duration (spec 6.7).
+  aiDurationRule: { rule: "slowestLine", calendarElasticity: { value: 1 } },
+  // The spec's gains have no AI overhead.
+  aiOverhead: { share: 0 },
   gainRanges: Object.fromEntries(config.roles.map((r) => [r, { floor: 1.5, minPotential: 2, maxGain: 10 }])) as EstimationConfig["gainRanges"],
   // The spec's person factors (AI Adaptive 0.6); the shipped config is more cautious.
   personFactors: { "AI Native": 1, "AI Adaptive": 0.6 },
@@ -237,6 +241,7 @@ describe("inputs in effect and overrides", () => {
     expect(r2(dev.computedGain)).toBe(4.52);
     expect(dev.adjustedPD).toBeCloseTo(420 / 2.5, 9);
     expect(res.aiTimeline!.slowestGain).toBe(2.5);
+    expect(res.aiTimeline!.durationGain).toBe(2.5);
     expect(res.aiTimeline!.aiWeeks).toBe(Math.ceil(28 / 2.5));
   });
 
@@ -394,7 +399,7 @@ describe("seats per staffing line", () => {
     const { lineSeats } = await import("../lib/pricing");
     const line = (id: string, role: "Agentic Full Stack Engineer" | "QA") => ({ line: { id }, role }) as unknown as import("../lib/calc").LineResult;
     const timeline = {
-      baselineWeeks: 12, slowestGain: 1.5, slowestLineId: null, aiWeeks: 12,
+      baselineWeeks: 12, slowestGain: 1.5, slowestLineId: null, durationRule: "slowestLine" as const, effortGain: 1.5, durationGain: 1.5, aiWeeks: 12,
       lines: [
         { lineId: "a", startWeek: 0, endWeek: 12, weeks: 12, fte: 0.6, adjustedPD: 36 },
         { lineId: "b", startWeek: 0, endWeek: 4, weeks: 4, fte: 1.2, adjustedPD: 24 }, // only month 1
@@ -439,13 +444,38 @@ describe("lines that follow the project length (level of effort)", () => {
     expect(f).toEqual({ dm: true, sm: true, dev: false, qa: false });
   });
 
-  it("sets the AI duration from the slowest delivery line, not the level-of-effort lines", () => {
-    const res = calculate(lofInput(), config, modelCatalog);
+  it("sets the AI duration from the slowest delivery line under the slowestLine rule, not the level-of-effort lines", () => {
+    const res = calculate(lofInput(), { ...config, aiDurationRule: { rule: "slowestLine" } }, modelCatalog);
     const dev = res.lines.find((l) => l.line.id === "dev")!;
     const qa = res.lines.find((l) => l.line.id === "qa")!;
     const slowest = Math.min(dev.appliedGain, qa.appliedGain);
     expect(res.aiTimeline!.aiWeeks).toBe(Math.ceil(10 / slowest - 1e-9));
     expect(res.lines.find((l) => l.line.id === res.aiTimeline!.slowestLineId)!.followsProject).toBe(false);
+  });
+
+  it("sets the AI duration from the delivery lines' effort-weighted gain by default", () => {
+    const res = calculate(lofInput(), config, modelCatalog);
+    const delivery = res.lines.filter((l) => !l.followsProject);
+    const g = delivery.reduce((a, l) => a + l.baselinePD, 0) / delivery.reduce((a, l) => a + l.adjustedPD, 0);
+    expect(res.aiTimeline!.durationRule).toBe("effortWeighted");
+    // The calendar shrinks by gain ^ calendarElasticity.
+    const cal = Math.pow(g, config.aiDurationRule.calendarElasticity!.value);
+    expect(res.aiTimeline!.durationGain).toBeCloseTo(cal, 12);
+    expect(res.aiTimeline!.aiWeeks).toBe(Math.ceil(10 / cal - 1e-9));
+  });
+
+  it("does not let a small slow line stretch the plan: it gets more people in its window instead", () => {
+    // The bug report: UX-UI with 10 PD over 4 weeks, overridden to 1.4x, stretched a 27-week plan to 20 weeks.
+    const ex = workedExample();
+    const ux = ex.timeline!.lines.find((l) => l.role === "UX-UI")!;
+    const slow = calculate({ ...ex, overrides: { "UX-UI": 1.1 } }, config, modelCatalog);
+    const old = calculate({ ...ex, overrides: { "UX-UI": 1.1 } }, { ...config, aiDurationRule: { rule: "slowestLine" } }, modelCatalog);
+    // The old rule stretches 28 weeks to about 26; the weighted rule keeps the plan far shorter.
+    expect(old.aiTimeline!.aiWeeks).toBeGreaterThanOrEqual(25);
+    expect(slow.aiTimeline!.aiWeeks).toBeLessThanOrEqual(old.aiTimeline!.aiWeeks * 0.7);
+    const a = slow.aiTimeline!.lines.find((x) => x.lineId === ux.id)!;
+    expect(a.adjustedPD).toBeCloseTo(slow.lines.find((l) => l.line.id === ux.id)!.baselinePD / 1.1, 9);
+    expect(a.fte).toBeCloseTo(a.adjustedPD / (a.weeks * config.aiWeekWorkingDays), 9);
   });
 
   it("keeps level-of-effort lines at their baseline staffing for the AI duration", () => {

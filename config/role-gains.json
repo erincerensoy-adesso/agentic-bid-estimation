@@ -11,5 +11,9 @@
     "Agentic Full Stack Engineer": { "floor": 1.2, "minPotential": 2.0, "maxGain": 10.0 }
   },
   "personFactors": { "AI Native": 1.0, "AI Adaptive": 0.5 },
+  "aiOverhead": {
+    "_comment": "Extra AI effort for reviewing AI output, rework, integration and coordination (0.3 = +30%). It divides every computed line gain by 1.3, never below 1x. Manual gain overrides are taken as they are.",
+    "share": 0.3
+  },
   "slider": { "min": 1.0, "max": 10, "step": 0.1 }
 }

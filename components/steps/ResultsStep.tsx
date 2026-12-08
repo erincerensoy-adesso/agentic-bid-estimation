@@ -47,6 +47,7 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
   const followers = result.lines.filter((l) => l.followsProject && l.activeWeeks > 0);
   const next = others.length ? others.reduce((a, b) => (b.appliedGain < a.appliedGain ? b : a)) : null;
   const weeksWithoutSlowest = next ? Math.ceil(t.baselineWeeks / next.appliedGain - 1e-9) : null;
+  const slowerLines = result.lines.filter((l) => l.activeWeeks > 0 && !l.followsProject && l.appliedGain < t.durationGain - 1e-9);
 
   const warnings = [...(result.blockingWarning ? [result.blockingWarning] : []), ...result.warnings];
 
@@ -187,10 +188,26 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
           <circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8h.01" />
         </svg>
         <p>
-          The AI duration is set by the slowest delivery line,{" "}
-          <strong>{slowest.line.techDomain} · {slowest.line.title} at {fmtGain(slowest.appliedGain)}</strong>.
-          {next && weeksWithoutSlowest != null && weeksWithoutSlowest < t.aiWeeks && (
-            <> Without it, the next slowest line ({next.line.techDomain} · {next.line.title} at {fmtGain(next.appliedGain)}) would allow about {weeksWithoutSlowest} weeks.</>
+          {t.durationRule === "slowestLine" ? (
+            <>
+              The AI duration is set by the slowest delivery line,{" "}
+              <strong>{slowest.line.techDomain} · {slowest.line.title} at {fmtGain(slowest.appliedGain)}</strong>.
+              {next && weeksWithoutSlowest != null && weeksWithoutSlowest < t.aiWeeks && (
+                <> Without it, the next slowest line ({next.line.techDomain} · {next.line.title} at {fmtGain(next.appliedGain)}) would allow about {weeksWithoutSlowest} weeks.</>
+              )}
+            </>
+          ) : (
+            <>
+              The delivery lines’ effort-weighted gain is <strong>{fmtGain(t.effortGain)}</strong>
+              {Math.abs(t.durationGain - t.effortGain) > 1e-9 && (
+                <>; the calendar shrinks less than the effort (handovers, approvals, dependencies), by{" "}
+                <strong>{fmtGain(t.durationGain)}</strong></>
+              )}
+              : {t.baselineWeeks} ÷ {fmtGain(t.durationGain)} → {t.aiWeeks} weeks.
+              {slowerLines.length > 0 && (
+                <> {slowerLines.map((l) => `${l.line.title} (${fmtGain(l.appliedGain)})`).join(", ")} {slowerLines.length === 1 ? "is" : "are"} slower than that, so {slowerLines.length === 1 ? "it gets" : "they get"} more people in {slowerLines.length === 1 ? "its" : "their"} window instead of stretching the plan.</>
+              )}
+            </>
           )}
           {followers.length > 0 && (
             <>

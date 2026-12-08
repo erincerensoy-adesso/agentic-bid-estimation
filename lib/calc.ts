@@ -86,8 +86,15 @@ export interface AiTimelineLine {
 
 export interface AiTimeline {
   baselineWeeks: number;
+  /** The slowest delivery line and its gain (it sets the duration only under the slowestLine rule). */
   slowestGain: number;
   slowestLineId: string | null;
+  /** The rule that set the duration, and the gain it compressed the plan by. */
+  durationRule: "effortWeighted" | "slowestLine";
+  /** The effort gain the rule picked (weighted or slowest), before the calendar elasticity. */
+  effortGain: number;
+  /** The calendar compression: effortGain ^ calendarElasticity. */
+  durationGain: number;
   aiWeeks: number;
   lines: AiTimelineLine[];
 }
@@ -214,9 +221,11 @@ export function harnessInEffect(allowedIds: string[], cfg: EstimationConfig): Ha
   return best;
 }
 
+/** A line's gain: from the floor towards the potential by E, net of the AI overhead (aiOverhead), never below 1x. */
 export function lineGain(potential: number, E: number, role: Role, cfg: EstimationConfig): number {
   const floor = cfg.gainRanges[role].floor;
-  return floor + (potential - floor) * E;
+  const gross = floor + (potential - floor) * E;
+  return Math.max(1, gross / (1 + (cfg.aiOverhead?.share ?? 0)));
 }
 
 /** Checks the preconditions in spec section 4. */
@@ -376,8 +385,9 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
 }
 
 /**
- * Spec 6.7: compress the plan until the slowest delivery line works at its baseline staffing.
- * Lines that follow the project length (level of effort) do not set the duration.
+ * Compresses the baseline plan by one gain (config aiDurationRule): the delivery lines' effort-weighted gain
+ * (default), or the slowest delivery line's gain (spec 6.7). Each line keeps its place in the plan; a line slower than
+ * that gain needs more people in its window. Lines that follow the project length (level of effort) do not set it.
  */
 export function computeAiTimeline(lines: LineResult[], cfg: EstimationConfig): AiTimeline | null {
   const active = lines.filter((l) => l.activeWeeks > 0);
@@ -390,8 +400,15 @@ export function computeAiTimeline(lines: LineResult[], cfg: EstimationConfig): A
   let slowest = pool[0];
   for (const l of pool) if (l.appliedGain < slowest.appliedGain) slowest = l;
   const gMin = slowest.appliedGain;
+  const rule = cfg.aiDurationRule?.rule ?? "effortWeighted";
+  const poolAdj = pool.reduce((a, l) => a + l.adjustedPD, 0);
+  const weighted = poolAdj > EPS ? pool.reduce((a, l) => a + l.baselinePD, 0) / poolAdj : gMin;
+  // The calendar shrinks less than the effort (calendarElasticity; 1 = as fast as the effort).
+  const k = cfg.aiDurationRule?.calendarElasticity?.value ?? 1;
+  const effortGain = rule === "slowestLine" ? gMin : weighted;
+  const g = Math.max(1, Math.pow(effortGain, k));
   // Guard against floating-point noise pushing an exact ratio over an integer (e.g. 28 / 3.5).
-  const N_ai = Math.max(1, Math.ceil(N / gMin - EPS));
+  const N_ai = Math.max(1, Math.ceil(N / g - EPS));
 
   const out: AiTimelineLine[] = active.map((l) => {
     const s = l.start - projectStart;
@@ -409,5 +426,5 @@ export function computeAiTimeline(lines: LineResult[], cfg: EstimationConfig): A
     };
   });
 
-  return { baselineWeeks: N, slowestGain: gMin, slowestLineId: slowest.line.id, aiWeeks: N_ai, lines: out };
+  return { baselineWeeks: N, slowestGain: gMin, slowestLineId: slowest.line.id, durationRule: rule, effortGain, durationGain: g, aiWeeks: N_ai, lines: out };
 }

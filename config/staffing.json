@@ -1,5 +1,13 @@
 {
   "_comment": "Roles, how resource lines are mapped to them, and working-time constants. Edit and restart the app.",
+  "aiDurationRule": {
+    "_comment": "What sets the AI duration. effortWeighted: baseline weeks ÷ the delivery lines' effort-weighted gain (their baseline PD ÷ AI PD), so big lines dominate and a line slower than that gets more people in its window. slowestLine: baseline weeks ÷ the slowest delivery line's gain (the original spec rule; one small slow line stretches the whole plan).",
+    "rule": "effortWeighted",
+    "calendarElasticity": {
+      "_comment": "The calendar shrinks less than the effort: handovers, client approvals and dependencies take calendar time. The plan is compressed by gain ^ this value (0.75: a 2.6x gain shortens the calendar 2.05x). 1 = the calendar shrinks as fast as the effort.",
+      "value": 0.75
+    }
+  },
   "roles": [ "Delivery Manager", "RE", "QA", "UX-UI", "Agentic SDLC Architect", "Agentic Full Stack Engineer", "DevOps" ],
   "roleMapping": [
     {

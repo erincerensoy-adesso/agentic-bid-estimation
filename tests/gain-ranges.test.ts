@@ -15,6 +15,14 @@ describe("per-role gain ranges (config)", () => {
     }
   });
 
+  it("divides every computed gain by 1 + aiOverhead, never below 1x", () => {
+    const noOverhead = { ...config, aiOverhead: { share: 0 } };
+    for (const role of config.roles) {
+      const p = gainPotential(0.3, role, config);
+      expect(lineGain(p, 1, role, config)).toBeCloseTo(Math.max(1, lineGain(p, 1, role, noOverhead) / (1 + config.aiOverhead!.share)), 12);
+    }
+  });
+
   it("uses a 1.2x minimum gain (floor) for every role", () => {
     for (const role of config.roles) expect(config.gainRanges[role].floor).toBe(1.2);
   });
@@ -24,7 +32,8 @@ describe("per-role gain ranges (config)", () => {
       const r = config.gainRanges[role];
       expect(gainPotential(0, role, config)).toBeCloseTo(r.maxGain, 12);
       expect(gainPotential(1, role, config)).toBeCloseTo(r.minPotential, 12);
-      expect(lineGain(gainPotential(0.5, role, config), 0, role, config)).toBeCloseTo(r.floor, 12);
+      // Without enablement a line gets the floor, net of the AI overhead, never below 1x.
+      expect(lineGain(gainPotential(0.5, role, config), 0, role, config)).toBeCloseTo(Math.max(1, r.floor / (1 + config.aiOverhead!.share)), 12);
     }
   });
 
@@ -52,7 +61,7 @@ describe("per-role gain ranges (config)", () => {
     config.survey.forEach((q) => (answers[q.id as QuestionId] = { level: 1, source: "operator" }));
     const res = calculate({ timeline, allowedModelIds: ["gpt-5.2"], allowedHarnessIds: ["aifactory-claude-code"], answers, overrides: {} }, config, modelCatalog);
     expect(res.ready).toBe(true);
-    for (const r of res.roles) if (!r.followsProject) expect(r.appliedGain).toBeCloseTo(config.gainRanges[r.role].floor, 12);
+    for (const r of res.roles) if (!r.followsProject) expect(r.appliedGain).toBeCloseTo(Math.max(1, config.gainRanges[r.role].floor / (1 + config.aiOverhead!.share)), 12);
     // The Delivery Manager follows the project length: staffed as in the baseline for the whole (unchanged) plan.
     expect(res.roles.find((r) => r.role === "Delivery Manager")!.followsProject).toBe(true);
     // Every answer at Moderate scores halfway (levelScores in config/survey.json).

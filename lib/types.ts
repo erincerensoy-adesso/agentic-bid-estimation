@@ -146,6 +146,10 @@ export interface EstimationConfig {
   roleMapping: RoleMappingRule[];
   /** Level-of-effort lines that follow the project length instead of setting it. */
   followsProject: { roles: Role[]; titleContains: string[] };
+  /** What sets the AI duration (config/staffing.json). */
+  aiDurationRule: { rule: "effortWeighted" | "slowestLine"; calendarElasticity?: { value: number } };
+  /** Extra AI effort for review, rework and coordination (0.3 = +30%); divides computed gains. */
+  aiOverhead?: { share: number };
   survey: SurveyQuestion[];
   /** Sections the survey is shown in; every question appears in exactly one. */
   surveyGroups: { name: string; questions: QuestionId[] }[];

@@ -8,6 +8,8 @@
 - [x] 1.7 Unit tests: worked example, boundary checks, overrides, parser, report
 - [x] 1.8 README with stack and reason
 - [x] 1.12 AI cost by Claude plan (Enterprise, Team, Individual)
+- [x] 1.36 Calibration: AI overhead +30% on computed gains (aiOverhead), calendar elasticity 0.75 on the AI duration
+- [x] 1.35 AI duration from the delivery lines' effort-weighted gain (aiDurationRule, default); slowestLine kept for the spec example
 - [x] 1.34 One token rate per role; Enterprise token usage range ±30% (enterpriseTokenMargin, configurable)
 - [x] 1.33 Headline effort and gain against the whole baseline; AI cost card lists the three plans: estimate in USD and range
 - [x] 1.32 Roles renamed: Agentic SDLC Architect (was Architect), Agentic Full Stack Engineer (was Dev); saved bids are converted on load. Clearer Drop line / Restore line buttons

@@ -74,16 +74,35 @@ continue manually if the call fails.
 - **WHEN** no API key is configured or the call fails
 - **THEN** the survey stays empty with a notice and the flow continues
 
+### Requirement: AI overhead
+Every computed line gain SHALL be divided by 1 + `aiOverhead` (config/role-gains.json, 0.3 by default) for reviewing AI
+output, rework, integration and coordination, and SHALL never fall below 1x. Manual gain overrides SHALL be taken as set.
+
+#### Scenario: Overhead on a computed gain
+- **WHEN** a line's gain before overhead is 4.51x and the overhead is 30%
+- **THEN** its gain is 4.51 ÷ 1.3 = 3.47x, and a 202.5 PD line needs 58.4 AI PD
+
 ### Requirement: Lines that follow the project length
 Level-of-effort lines SHALL follow the project length instead of setting it. A line follows the project length by the config
 rule in `config/staffing.json` (role Delivery Manager, or a title containing "scrum
-master", "delivery manager", "project manager" or "program manager"). The AI duration SHALL be set by the slowest line
-that does not follow the project length. A line that follows it SHALL keep its baseline staffing for its span on the AI
+master", "delivery manager", "project manager" or "program manager"). The AI duration SHALL be set only by the lines
+that do not follow the project length (delivery lines), by the rule in `aiDurationRule` (config/staffing.json):
+effortWeighted (default) uses the delivery lines' effort-weighted gain (their baseline PD ÷ AI PD); slowestLine uses the
+slowest delivery line's gain. The calendar shrinks less than the effort: the baseline weeks are divided by that gain ^
+`calendarElasticity` (0.75 by default), since handovers, approvals and dependencies take calendar time. Each line keeps its place in the plan, and a
+delivery line slower than that gain gets more people in its window instead of stretching the plan. A line that follows it SHALL keep its baseline staffing for its span on the AI
 plan (AI PD = baseline PD × AI span ÷ baseline span); gain overrides do not apply to it.
 
 #### Scenario: Delivery Manager no longer sets the duration
-- **WHEN** the Delivery Manager has the lowest gain (1.31x) and the slowest delivery line is at 1.69x on an 82-week plan
+- **WHEN** the rule is slowestLine, the Delivery Manager has the lowest gain (1.31x) and the slowest delivery line is at
+  1.69x on an 82-week plan
 - **THEN** the AI plan is 49 weeks, and the Delivery Manager is staffed as in the baseline for those 49 weeks
+
+#### Scenario: A small slow line does not stretch the plan
+- **WHEN** the rule is effortWeighted and a UX-UI line with 10 of 307.5 delivery PD, over 4 weeks of a 27-week plan, is
+  set to 1.40x while the delivery lines need 96.7 AI PD in all
+- **THEN** with a calendar elasticity of 1 the AI plan is 27 ÷ (307.5 ÷ 96.7) = 8.5, so 9 weeks, not 27 ÷ 1.40 = 20, and
+  UX-UI gets more people in its window
 
 #### Scenario: Decided by the config only
 - **WHEN** a bid saved by an earlier version holds a per-line "Follows project length" choice
@@ -250,10 +269,10 @@ roles' lines dropped.
 - **WHEN** the operator unticks RE in the Role mix
 - **THEN** every RE line is dropped, and ticking RE again restores them all
 
-#### Scenario: Dropping the slowest line
-- **WHEN** the dropped line is the slowest delivery line
-- **THEN** the next slowest line sets the AI duration, so the AI timeline can get shorter and other roles can need more
-  people per month
+#### Scenario: Dropping a delivery line
+- **WHEN** a delivery line is dropped
+- **THEN** it no longer counts towards the AI duration, so the AI timeline can change and other lines can need more or
+  fewer people per month
 
 #### Scenario: Nothing left
 - **WHEN** every line is dropped

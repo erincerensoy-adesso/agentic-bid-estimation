@@ -76,7 +76,9 @@ export async function buildReport(
     ["Overall gain", res.totals.fullGain, GAIN],
     ["Baseline weeks", t.baselineWeeks],
     ["AI weeks", t.aiWeeks],
-    ["AI duration set by", (() => { const l = res.lines.find((x) => x.line.id === t.slowestLineId); return l ? `${l.line.title} (${l.role}) at ${l.appliedGain.toFixed(2)}x` : ""; })()],
+    ["AI duration set by", t.durationRule === "slowestLine"
+      ? (() => { const l = res.lines.find((x) => x.line.id === t.slowestLineId); return l ? `Slowest delivery line: ${l.line.title} (${l.role}) at ${l.appliedGain.toFixed(2)}x` : ""; })()
+      : `Effort-weighted gain of the delivery lines: ${t.effortGain.toFixed(2)}x; calendar compression ${t.durationGain.toFixed(2)}x`],
     ["Follow the project length", res.lines.filter((l) => l.followsProject).map((l) => l.line.title).join(", ") || "None"],
     ["Claude plan", costs[plan].label],
     ["Billing (Team and Individual)", billing === "annual" ? "Annual" : "Monthly"],
@@ -327,6 +329,11 @@ export async function buildReport(
   p.addRow([]);
   p.addRow(["Person factors (P)"]).font = { bold: true };
   for (const [k, v] of Object.entries(cfg.personFactors)) p.addRow([k, v]);
+  p.addRow([]);
+  p.addRow(["Calibration"]).font = { bold: true };
+  p.addRow(["AI overhead on computed gains (review, rework, coordination)", cfg.aiOverhead?.share ?? 0]).getCell(2).numFmt = "0%";
+  p.addRow(["AI duration rule", cfg.aiDurationRule?.rule ?? "effortWeighted"]);
+  p.addRow(["Calendar elasticity (calendar shrinks by gain ^ this)", cfg.aiDurationRule?.calendarElasticity?.value ?? 1]);
   p.addRow([]);
   p.addRow(["Claude plan prices (USD per seat or person per month)"]).font = { bold: true };
   const pr = cfg.pricing;
