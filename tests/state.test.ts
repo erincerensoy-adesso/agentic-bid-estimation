@@ -44,3 +44,14 @@ describe("dropping lines", () => {
     expect(s.droppedLineIds).toEqual(["c"]);
   });
 });
+
+describe("gain overrides per line", () => {
+  it("sets one line's gain, and the role slider replaces the role's line overrides", () => {
+    let s = reducer(start, { type: "setLineOverride", lineId: "a", gain: 2 });
+    expect(s.lineOverrides).toEqual({ a: 2 });
+    s = reducer(s, { type: "setLineOverride", lineId: "c", gain: 3 });
+    s = reducer(s, { type: "setOverride", role: "Agentic Full Stack Engineer", gain: 4 });
+    expect(s.lineOverrides).toEqual({ c: 3 });
+    expect(reducer(s, { type: "setLineOverride", lineId: "c", gain: null }).lineOverrides).toEqual({});
+  });
+});

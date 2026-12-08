@@ -12,7 +12,7 @@ const NEXT = [
   { num: 2, title: "Staffing & Skills", text: "Upload the manual, no-AI staffing plan and set each line’s person capability." },
   { num: 3, title: "Models & Harness", text: "Tick the models and tooling the client allows." },
   { num: 4, title: "Domain Complexity", text: "Review the 12 complexity answers suggested from the RFP." },
-  { num: 5, title: "Results", text: "See the AI-adjusted effort, timeline and cost, and download the Excel report." },
+  { num: 5, title: "Results", text: "See the AI-adjusted effort, duration and token costs, and download the Excel report." },
 ];
 
 function size(bytes: number): string {

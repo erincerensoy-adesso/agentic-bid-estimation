@@ -8,6 +8,11 @@
       "value": 0.75
     }
   },
+  "fteRounding": {
+    "_comment": "AI plan FTE per line is staffable: one FTE per line, rounded up to a multiple of `step` (0.1 = 10%) and at least `min`. The line then works only the weeks its effort needs at that FTE (e.g. 0.45 FTE over 13 weeks becomes 0.5 FTE for 12 weeks), so the effort stays within one week of what the gain needs; that small rounding is included in the effort, gain and costs. 0 and 0 turn it off.",
+    "step": 0.1,
+    "min": 0.1
+  },
   "roles": [ "Delivery Manager", "RE", "QA", "UX-UI", "Agentic SDLC Architect", "Agentic Full Stack Engineer", "DevOps" ],
   "roleMapping": [
     {

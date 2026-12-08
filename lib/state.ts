@@ -27,6 +27,8 @@ export interface BidState {
   allowedHarnessIds: string[];
   answers: Partial<Record<QuestionId, SurveyAnswer>>;
   overrides: Partial<Record<Role, number>>;
+  /** Manual gain per resource line (by line id); wins over the role's override. */
+  lineOverrides: Record<string, number>;
   /** Claude plan shown in the headline cost and the role table. */
   pricingPlan: PricingPlan;
   /** Lines left out of the agentic process, by line id (set in Staffing & Skills). */
@@ -46,6 +48,7 @@ export const initialState: BidState = {
   allowedHarnessIds: [],
   answers: {},
   overrides: {},
+  lineOverrides: {},
   pricingPlan: "enterprise",
   droppedLineIds: [],
   billing: config.pricing.defaultBilling,
@@ -68,6 +71,7 @@ export type Action =
   | { type: "toggleHarness"; id: string; on: boolean }
   | { type: "setAnswer"; q: QuestionId; level: Level | null }
   | { type: "setOverride"; role: Role; gain: number | null }
+  | { type: "setLineOverride"; lineId: string; gain: number | null }
   | { type: "setPricingPlan"; plan: PricingPlan }
   | { type: "setLineDropped"; lineId: string; dropped: boolean }
   /** Drops or restores every line of a role at once (Role mix). */
@@ -141,7 +145,7 @@ export function reducer(s: BidState, a: Action): BidState {
       return { ...s, answers: enforceLinks(answers, config) };
     }
     case "setTimeline":
-      return { ...s, timeline: a.timeline, overrides: {}, droppedLineIds: [] };
+      return { ...s, timeline: a.timeline, overrides: {}, lineOverrides: {}, droppedLineIds: [] };
     case "setLineRole":
     case "setLineCapability":
       if (!s.timeline) return s;
@@ -188,7 +192,16 @@ export function reducer(s: BidState, a: Action): BidState {
       const overrides = { ...s.overrides };
       if (a.gain == null) delete overrides[a.role];
       else overrides[a.role] = a.gain;
-      return { ...s, overrides };
+      // The role slider sets every line of the role: its lines' own overrides go.
+      const roleLineIds = new Set((s.timeline?.lines ?? []).filter((l) => l.role === a.role).map((l) => l.id));
+      const lineOverrides = Object.fromEntries(Object.entries(s.lineOverrides ?? {}).filter(([id]) => !roleLineIds.has(id)));
+      return { ...s, overrides, lineOverrides };
+    }
+    case "setLineOverride": {
+      const lineOverrides = { ...(s.lineOverrides ?? {}) };
+      if (a.gain == null) delete lineOverrides[a.lineId];
+      else lineOverrides[a.lineId] = a.gain;
+      return { ...s, lineOverrides };
     }
   }
 }

@@ -182,6 +182,10 @@ td.notes { white-space: normal; min-width: 260px; max-width: 420px; color: var(-
 
 .kpis { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; }
 .kpi { flex: 1 1 240px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem 1.5rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.kpi-link { color: inherit; text-decoration: none; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
+.kpi-link:hover { border-color: var(--brand); box-shadow: 0 2px 10px rgba(30, 80, 180, 0.08); }
+.kpi-link:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.results-part { scroll-margin-top: 1rem; }
 .kpi-label { font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .kpi-figure { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
 .kpi-before { font-size: 1.125rem; color: var(--muted); }
@@ -243,6 +247,23 @@ td.notes { white-space: normal; min-width: 260px; max-width: 420px; color: var(-
 .g-base { position: absolute; top: 4px; height: 8px; border-radius: 4px; background: var(--track-base); }
 .g-ai { position: absolute; top: 14px; height: 10px; border-radius: 5px; background: var(--brand); }
 .g-fte { position: absolute; top: 11px; font-size: 0.7rem; font-weight: 600; color: var(--ink); white-space: nowrap; }
+/* Effort and timeline by role: role header rows with the gain slider, line rows with bars, FTE and PD. */
+.panel-note { margin: -0.25rem 0 1rem; font-size: 0.875rem; color: var(--muted); }
+.staffing-note { margin-top: -0.5rem; padding: 0.5rem 0.75rem; border-left: 3px solid var(--brand); background: var(--track); border-radius: 0 6px 6px 0; color: var(--ink-2); }
+.role-plan { min-width: 900px; gap: 0; }
+.role-plan .g-row { grid-template-columns: 240px minmax(0, 1fr) 130px; }
+.role-plan .g-axis { margin-bottom: 4px; }
+.role-plan .g-group { display: flex; flex-direction: column; gap: 6px; padding: 0.6rem 0; border-top: 1px solid var(--line, #e3e7ee); }
+.role-plan .g-role { min-height: 36px; }
+.role-plan .g-role.overridden { box-shadow: inset 3px 0 0 var(--brand); padding-left: 0.5rem; margin-left: -0.5rem; }
+.role-plan .g-line .g-label { padding-left: 0.9rem; }
+.g-name { font-size: 0.8125rem; font-weight: 500; }
+.g-effort { display: flex; flex-direction: column; align-items: flex-end; text-align: right; font-size: 0.75rem; color: var(--muted); }
+.g-axis .g-effort { justify-content: center; }
+.g-pd { font-size: 0.8125rem; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.g-pd s { color: var(--muted); margin-right: 0.25rem; }
+.g-was { color: var(--muted); font-weight: 400; }
+.role-plan .g-total { padding-top: 0.7rem; border-top: 2px solid var(--ink); }
 
 .plan-cards { display: flex; flex-wrap: wrap; gap: 1rem; }
 .plan-card { font: inherit; flex: 1 1 260px; text-align: left; display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; padding: 1.1rem 1.25rem; min-height: 44px; border-radius: var(--radius); cursor: pointer; background: var(--surface); border: 2px solid var(--line); color: var(--ink); }
@@ -597,3 +618,28 @@ input.sr-only:focus-visible + .dropzone { outline: 2px solid var(--brand); outli
 .cap-chip.native { background: var(--ok-bg); color: var(--ok); }
 .cap-chip.adaptive { background: var(--warn-bg); color: var(--warn-ink); }
 .est { font-weight: 700; color: var(--ink); }
+
+/* Chart legend toggles */
+.legend-toggles { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.legend-btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.65rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-2); font: inherit; font-size: 0.8125rem; cursor: pointer; transition: border-color 0.15s, background 0.15s, opacity 0.15s; }
+.legend-btn:hover { border-color: var(--brand); }
+.legend-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.legend-btn[aria-pressed="true"] { border-color: var(--brand); background: var(--track); color: var(--ink); font-weight: 600; }
+.legend-btn[aria-pressed="false"] { opacity: 0.55; }
+.legend-btn[aria-pressed="false"] .sw { filter: grayscale(1); }
+.sw.sw-details { width: 12px; height: 12px; border-radius: 3px; background: none; border: 2px solid var(--ink-2); }
+
+/* Per-line gain slider, under the line title */
+.line-gain { gap: 0.5rem; margin-top: 2px; }
+.line-gain input[type="range"] { width: 96px; }
+.line-gain output { font-size: 0.8125rem; min-width: 2.8rem; }
+.role-plan .g-line.overridden .g-label { box-shadow: inset 3px 0 0 var(--brand); padding-left: calc(0.9rem - 3px); margin-left: 0; }
+
+/* Traditional staffing: one thicker baseline bar per line */
+.base-only .g-base { top: 9px; height: 10px; border-radius: 5px; background: var(--bar-base); }
+.base-only .g-fte { top: 7px; }
+.base-only .g-flat { padding: 2px 0; border-top: 1px solid var(--line-soft); }
+
+.chart-notes { margin-top: 1rem; }
+.chart-notes .panel-note { margin: 0 0 0.25rem; }
+.chart-notes .staffing-note { margin: 0.5rem 0; }

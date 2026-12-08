@@ -1,7 +1,7 @@
 /** Excel report (spec 8.2). Numbers are written as numbers; display rounding uses number formats. */
 import ExcelJS from "exceljs";
 import { calculate } from "./calc";
-import { PLANS, safetyRange } from "./pricing";
+import { PLANS, safetyRange, weekFte } from "./pricing";
 import { addSavedBidSheet } from "./savedBid";
 import { questionLabel, surveyOrder } from "./survey";
 import type { CalcInput, EstimationConfig, ModelEntry, PricingPlan, QuestionId } from "./types";
@@ -160,7 +160,7 @@ export async function buildReport(
   headerRow(at, ["#", "Tech Domain", "Name Surname", "Title", "Role", ...Array.from({ length: t.aiWeeks }, (_, i) => `W${i + 1}`), "Total"]);
   res.lines.forEach((l, i) => {
     const a = t.lines.find((x) => x.lineId === l.line.id);
-    const weeks = Array.from({ length: t.aiWeeks }, (_, w) => (a && w >= a.startWeek && w < a.endWeek ? a.fte : null));
+    const weeks = Array.from({ length: t.aiWeeks }, (_, w) => (a && w >= a.startWeek && w < a.endWeek ? weekFte(a, w) : null));
     const row = at.addRow([i + 1, l.line.techDomain, l.line.name, l.line.title, l.role, ...weeks, null]);
     const r = row.number;
     const from = `${at.getColumn(firstWeekCol).letter}`;
@@ -177,7 +177,7 @@ export async function buildReport(
     const result =
       c === totalCol
         ? res.totals.adjustedPD
-        : t.lines.reduce((s, a) => s + (c - firstWeekCol >= a.startWeek && c - firstWeekCol < a.endWeek ? a.fte : 0), 0);
+        : t.lines.reduce((s, a) => s + weekFte(a, c - firstWeekCol), 0);
     totalRow.getCell(c).value = { formula: `SUM(${L}3:${L}${lastLineRow})`, result };
   }
   boldRow(totalRow);
@@ -334,6 +334,8 @@ export async function buildReport(
   p.addRow(["AI overhead on computed gains (review, rework, coordination)", cfg.aiOverhead?.share ?? 0]).getCell(2).numFmt = "0%";
   p.addRow(["AI duration rule", cfg.aiDurationRule?.rule ?? "effortWeighted"]);
   p.addRow(["Calendar elasticity (calendar shrinks by gain ^ this)", cfg.aiDurationRule?.calendarElasticity?.value ?? 1]);
+  p.addRow(["AI plan FTE rounded up to steps of", cfg.fteRounding?.step ?? 0]).getCell(2).numFmt = "0%";
+  p.addRow(["AI plan FTE at least", cfg.fteRounding?.min ?? 0]).getCell(2).numFmt = "0%";
   p.addRow([]);
   p.addRow(["Claude plan prices (USD per seat or person per month)"]).font = { bold: true };
   const pr = cfg.pricing;
@@ -362,6 +364,7 @@ export async function buildReport(
     allowedHarnessIds: input.allowedHarnessIds,
     answers: input.answers,
     overrides: input.overrides,
+    lineOverrides: input.lineOverrides ?? {},
     droppedLineIds: input.droppedLineIds ?? [],
     billing,
     pricingPlan: plan,

@@ -82,6 +82,33 @@ output, rework, integration and coordination, and SHALL never fall below 1x. Man
 - **WHEN** a line's gain before overhead is 4.51x and the overhead is 30%
 - **THEN** its gain is 4.51 ÷ 1.3 = 3.47x, and a 202.5 PD line needs 58.4 AI PD
 
+### Requirement: Effort and timeline chart
+The Summary SHALL show one effort and timeline chart with legend toggles: Baseline, AI plan and Details. With only
+Baseline on, it SHALL show the traditional staffing: each resource line under its own title with its baseline weeks,
+average FTE and PD. With AI plan on, it SHALL group the lines by the agentic roles of Staffing & Skills, with the AI plan
+bars, FTE and PD, and the baseline bars and PD when Baseline is on too. Details SHALL show complexity, computed gains,
+domain, capability and slider limits. A role's slider SHALL set the gain for all its lines; where a role has more than
+one delivery line, each line SHALL have its own slider, whose override wins over the role's, and the role SHALL show its
+lines' effort-weighted gain.
+
+#### Scenario: Two lines of one role
+- **WHEN** Lead Engineer and Senior Backend Developer are both Agentic Full Stack Engineer lines and the operator sets
+  the Lead Engineer to 2x
+- **THEN** only the Lead Engineer line changes, and moving the role slider afterwards sets both lines again
+
+### Requirement: Staffable FTE
+Each line SHALL work one FTE on the AI plan: the FTE it needs, rounded up to a multiple of `fteRounding.step` (0.1) and
+at least `fteRounding.min` (0.1), in config/staffing.json. The line SHALL then work only as many weeks as its effort
+needs at that FTE, from its first AI week, so its bar can end before the plan does. The line's AI PD SHALL be the
+staffed effort (FTE × weeks × working days), within one week at that FTE of what the gain requires; the rounding is
+counted in the effort, gain and costs, and the Summary SHALL say how many PD it adds. The AI duration SHALL be set from
+the effort the gains require. A role's gain slider SHALL run from the slider minimum to the role's maxGain, and an
+override outside it SHALL be clamped.
+
+#### Scenario: One FTE per line
+- **WHEN** a line needs 0.45 FTE on average over 13 AI weeks
+- **THEN** it works 0.5 FTE for 12 weeks, not a range of 0.4–0.5
+
 ### Requirement: Lines that follow the project length
 Level-of-effort lines SHALL follow the project length instead of setting it. A line follows the project length by the config
 rule in `config/staffing.json` (role Delivery Manager, or a title containing "scrum

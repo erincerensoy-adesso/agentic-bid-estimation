@@ -112,12 +112,8 @@ export async function parseTimeline(
   const workingDays = weekCols.map((c, i) => {
     const r = daysRow >= 1 ? resolve(ws.getCell(daysRow, c).value) : { value: null };
     const n = typeof r.value === "number" ? r.value : Number(r.value);
-    if (r.value == null || r.value === "" || !Number.isFinite(n)) {
-      warnings.push(
-        `W${i + 1} (column ${colLetter(c)}) has no working-days value in row ${daysRow}; defaulting to ${cfg.defaultWorkingDaysPerWeek}.`,
-      );
-      return cfg.defaultWorkingDaysPerWeek;
-    }
+    // A week without a working-days value quietly uses the default (5).
+    if (r.value == null || r.value === "" || !Number.isFinite(n)) return cfg.defaultWorkingDaysPerWeek;
     return n;
   });
 

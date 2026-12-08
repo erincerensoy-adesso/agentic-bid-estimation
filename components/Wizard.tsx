@@ -49,13 +49,14 @@ export function Wizard() {
           allowedHarnessIds: state.allowedHarnessIds,
           answers: state.answers,
           overrides: state.overrides,
+          lineOverrides: state.lineOverrides,
           droppedLineIds: state.droppedLineIds,
           billing: state.billing,
         },
         config,
         modelCatalog,
       ),
-    [state.timeline, state.allowedModelIds, state.allowedHarnessIds, state.answers, state.overrides, state.droppedLineIds, state.billing],
+    [state.timeline, state.allowedModelIds, state.allowedHarnessIds, state.answers, state.overrides, state.lineOverrides, state.droppedLineIds, state.billing],
   );
 
   const stepDone = [

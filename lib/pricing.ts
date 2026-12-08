@@ -9,7 +9,7 @@
  * The AI timeline is cut into billing months of `weeksPerMonth` weeks; in each month a line needs
  * ceil(its highest weekly AI FTE in that month) people. Seat person-months = the sum over months.
  */
-import type { AiTimeline, LineResult, RoleResult } from "./calc";
+import type { AiTimeline, AiTimelineLine, LineResult, RoleResult } from "./calc";
 import type { Billing, Capability, EstimationConfig, PricingPlan, Role } from "./types";
 
 /** One staffing line's cost under a plan. */
@@ -76,6 +76,12 @@ export interface LineSeats {
   seatMonths: number;
 }
 
+/** A line's FTE in an AI plan week (0 outside its weeks). */
+export function weekFte(a: AiTimelineLine, w: number): number {
+  if (w < a.startWeek || w >= a.endWeek) return 0;
+  return a.fte;
+}
+
 /** Counts whole people per billing month for each line: ceil(its highest weekly AI FTE in the month). */
 export function lineSeats(lines: LineResult[], timeline: AiTimeline, cfg: EstimationConfig): LineSeats[] {
   const perMonth = cfg.pricing.weeksPerMonth;
@@ -83,7 +89,7 @@ export function lineSeats(lines: LineResult[], timeline: AiTimeline, cfg: Estima
   return lines.map((l) => {
     const a = timeline.lines.find((x) => x.lineId === l.line.id);
     const weekly = new Array<number>(timeline.aiWeeks).fill(0);
-    if (a && a.fte > 0) for (let w = a.startWeek; w < a.endWeek && w < weekly.length; w++) weekly[w] = a.fte;
+    if (a && a.fte > 0) for (let w = a.startWeek; w < a.endWeek && w < weekly.length; w++) weekly[w] = weekFte(a, w);
     const monthly = Array.from({ length: months }, (_, m) => {
       const peak = Math.max(0, ...weekly.slice(m * perMonth, (m + 1) * perMonth));
       return peak > EPS ? Math.ceil(peak - SEAT_TOLERANCE) : 0;

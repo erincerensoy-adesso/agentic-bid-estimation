@@ -133,7 +133,7 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
             </span>
             <span className="file-meta">
               <strong>{t.fileName}</strong>
-              <span>{t.warnings.length ? `Read with ${t.warnings.length} warning${t.warnings.length > 1 ? "s" : ""}` : "Read without errors"} · totals recalculated</span>
+              <span>Read · totals recalculated</span>
             </span>
           </div>
           <dl className="file-figures">
@@ -147,12 +147,7 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
         <section className="side-card" aria-labelledby="checks-h">
           <h2 id="checks-h">Checks</h2>
           <ul className="checks">
-            <Check ok={t.warnings.length === 0}>
-              {t.warnings.length === 0
-                ? `Template read: ${weeks} week columns, working days found for every week`
-                : `Template read with ${t.warnings.length} warning${t.warnings.length > 1 ? "s" : ""}`}
-            </Check>
-            {t.warnings.map((w) => <Check key={w} ok={false}>{w}</Check>)}
+            <Check ok>{`Template read: ${weeks} week columns`}</Check>
             <Check ok={unmapped === 0}>
               {unmapped === 0
                 ? `Every line is mapped to a role (${auto} auto-mapped)`

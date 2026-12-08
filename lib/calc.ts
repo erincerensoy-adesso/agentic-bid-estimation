@@ -44,7 +44,12 @@ export interface LineResult {
   modelGain: number;
   computedGain: number;
   appliedGain: number;
+  /** The line has its own gain override. */
+  overridden: boolean;
+  /** AI PD: the staffed effort (after FTE rounding). */
   adjustedPD: number;
+  /** AI PD the gain requires, before the FTE is rounded to a staffable figure. */
+  requiredPD: number;
 }
 
 /**
@@ -82,7 +87,10 @@ export interface AiTimelineLine {
   weeks: number;
   fte: number;
   adjustedPD: number;
+  /** AI PD before the FTE was rounded. */
+  requiredPD: number;
 }
+
 
 export interface AiTimeline {
   baselineWeeks: number;
@@ -222,6 +230,28 @@ export function harnessInEffect(allowedIds: string[], cfg: EstimationConfig): Ha
 }
 
 /** A line's gain: from the floor towards the potential by E, net of the AI overhead (aiOverhead), never below 1x. */
+/** A gain override stays inside the role's slider: from the slider minimum to the role's maxGain. */
+export function clampOverride(g: number | undefined, role: Role, cfg: EstimationConfig): number | undefined {
+  if (g == null) return undefined;
+  return Math.min(cfg.gainRanges[role].maxGain, Math.max(cfg.slider.min, g));
+}
+
+/**
+ * Staffs a line at one FTE in steps (fteRounding): the needed FTE rounded up to the step, at least the minimum; the line
+ * then works only as many weeks as its effort needs at that FTE, from its first week, so its bar ends earlier instead of
+ * the effort growing. The effort stays within one week at that FTE of what the gain requires.
+ */
+export function staffLine(requiredPD: number, weeks: number, days: number, cfg: EstimationConfig): { fte: number; weeks: number } {
+  const step = cfg.fteRounding?.step ?? 0;
+  const min = cfg.fteRounding?.min ?? 0;
+  if (weeks <= 0 || requiredPD <= EPS) return { fte: 0, weeks };
+  const raw = requiredPD / (weeks * days);
+  const stepped = step > 0 ? Math.round(Math.ceil(raw / step - 1e-6) * step * 1e6) / 1e6 : raw;
+  const fte = Math.max(min, stepped);
+  const need = Math.min(weeks, Math.max(1, Math.ceil(requiredPD / (fte * days) - 1e-6)));
+  return { fte, weeks: need };
+}
+
 export function lineGain(potential: number, E: number, role: Role, cfg: EstimationConfig): number {
   const floor = cfg.gainRanges[role].floor;
   const gross = floor + (potential - floor) * E;
@@ -301,9 +331,11 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
     const E = mie.M * H * cfg.personFactors[capability];
     const computedGain = lineGain(potential[role], E, role, cfg);
     const follows = followsProject(line, cfg);
-    const override = follows ? undefined : input.overrides[role];
+    const lineOverride = follows ? undefined : clampOverride(input.lineOverrides?.[line.id], role, cfg);
+    const override = follows ? undefined : lineOverride ?? clampOverride(input.overrides[role], role, cfg);
     const appliedGain = override ?? computedGain;
     return {
+      overridden: lineOverride != null,
       line,
       role,
       capability,
@@ -318,6 +350,7 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
       computedGain,
       appliedGain,
       adjustedPD: pd / appliedGain,
+      requiredPD: pd / appliedGain,
     };
   });
 
@@ -335,6 +368,18 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
       a.adjustedPD = l.adjustedPD;
       a.fte = l.adjustedPD / (a.weeks * cfg.aiWeekWorkingDays);
     }
+    // Staffable FTE: one FTE per line in steps; the line works only the weeks it needs at that FTE.
+    for (const l of lines) {
+      const a = aiTimeline.lines.find((x) => x.lineId === l.line.id);
+      if (!a) continue;
+      a.requiredPD = l.requiredPD = a.adjustedPD;
+      if (!cfg.fteRounding || (cfg.fteRounding.step <= 0 && cfg.fteRounding.min <= 0) || a.weeks <= 0) continue;
+      const st = staffLine(a.requiredPD, a.weeks, cfg.aiWeekWorkingDays, cfg);
+      a.fte = st.fte;
+      a.weeks = st.weeks;
+      a.endWeek = a.startWeek + st.weeks;
+      a.adjustedPD = l.adjustedPD = st.fte * st.weeks * cfg.aiWeekWorkingDays;
+    }
   }
 
   const roles: RoleResult[] = [];
@@ -346,8 +391,11 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
     const adj = rl.reduce((a, l) => a + l.adjustedPD, 0);
     const computedGain = computedAdj > EPS ? bpd / computedAdj : lineGain(potential[role], 0, role, cfg);
     const allFollow = rl.every((l) => l.followsProject);
-    const override = allFollow ? undefined : input.overrides[role];
-    const appliedGain = override ?? computedGain;
+    const override = allFollow ? undefined : clampOverride(input.overrides[role], role, cfg);
+    const lineOverridden = rl.some((l) => l.overridden);
+    // With line overrides the role's gain is its lines' effort-weighted gain.
+    const required = rl.reduce((a, l) => a + l.requiredPD, 0);
+    const appliedGain = lineOverridden && required > EPS ? bpd / required : override ?? computedGain;
     const fteMonths = adj / cfg.pdPerMonth;
     roles.push({
       role,
@@ -356,7 +404,7 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
       potential: potential[role],
       computedGain,
       appliedGain,
-      overridden: override != null,
+      overridden: override != null || lineOverridden,
       followsProject: allFollow,
       adjustedPD: adj,
       pdSaved: bpd - adj,
@@ -423,6 +471,7 @@ export function computeAiTimeline(lines: LineResult[], cfg: EstimationConfig): A
       weeks,
       fte: l.adjustedPD / (weeks * cfg.aiWeekWorkingDays),
       adjustedPD: l.adjustedPD,
+      requiredPD: l.adjustedPD,
     };
   });
 

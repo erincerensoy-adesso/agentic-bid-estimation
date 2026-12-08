@@ -1,25 +1,28 @@
 "use client";
 
-import type { Dispatch } from "react";
+import { useState, type Dispatch } from "react";
 import type { CalcResult } from "@/lib/calc";
 import { config } from "@/lib/config";
-import { fmt2, fmt3, fmtGain, fmtPD, fmtUSD } from "@/lib/format";
+import { fmt2, fmt3, fmtGain, fmtPD } from "@/lib/format";
 import type { Action, BidState } from "@/lib/state";
+import type { Role } from "@/lib/types";
 import { ExportButton } from "../ExportButton";
 import { PlanComparison } from "../PlanComparison";
 import { PLAN_SHORT, PlanCards } from "../PlanCosts";
 import { PLANS, safetyRange } from "@/lib/pricing";
 
 const int = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+/** FTE in staffable steps: 0.5, 1, 1.2. */
+const fmtFte = (f: number) => String(Math.round(f * 100) / 100);
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 
 export function ResultsStep({ state, dispatch, result }: { state: BidState; dispatch: Dispatch<Action>; result: CalcResult }) {
   if (!result.ready) {
     return (
       <section>
-        <h1>Results</h1>
+        <h1>Summary</h1>
         <div className="notice warn">
-          <strong>Results and the Excel report are not available yet.</strong>
+          <strong>The summary and the Excel report are not available yet.</strong>
           <ul>{result.missing.map((m) => <li key={m}>{m}</li>)}</ul>
         </div>
       </section>
@@ -28,34 +31,19 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
 
   const t = result.aiTimeline!;
   const { totals } = result;
-  const plan = result.costs![state.pricingPlan];
-  /** A role's cost on the chosen plan: its staffing lines summed. */
-  const planRole = (role: string) =>
-    plan.rows.filter((r) => r.role === role).reduce(
-      (a, r) => ({ seatMin: a.seatMin + r.seatMin, usage: a.usage + r.usage, min: a.min + r.min, max: a.max + r.max }),
-      { seatMin: 0, usage: 0, min: 0, max: 0 },
-    );
   const lines = result.lines;
   const native = lines.filter((l) => l.capability === "AI Native").length;
   const adaptive = lines.filter((l) => l.capability === "AI Adaptive").length;
   const answered = config.survey.filter((q) => state.answers[q.id]?.level != null).length;
   const weeksSaved = t.baselineWeeks - t.aiWeeks;
+  const roundingPD = result.lines.reduce((a, l) => a + Math.max(0, l.adjustedPD - l.requiredPD), 0);
 
-  // What limits the AI duration, and what the next bottleneck would allow.
-  const slowest = result.lines.find((l) => l.line.id === t.slowestLineId)!;
-  const others = result.lines.filter((l) => l.activeWeeks > 0 && !l.followsProject && l.appliedGain > t.slowestGain + 1e-9);
-  const followers = result.lines.filter((l) => l.followsProject && l.activeWeeks > 0);
-  const next = others.length ? others.reduce((a, b) => (b.appliedGain < a.appliedGain ? b : a)) : null;
-  const weeksWithoutSlowest = next ? Math.ceil(t.baselineWeeks / next.appliedGain - 1e-9) : null;
-  const slowerLines = result.lines.filter((l) => l.activeWeeks > 0 && !l.followsProject && l.appliedGain < t.durationGain - 1e-9);
-
-  const warnings = [...(result.blockingWarning ? [result.blockingWarning] : []), ...result.warnings];
 
   return (
     <section className="results">
       <div className="page-head">
         <div className="page-title">
-          <h1>Results</h1>
+          <h1>Summary</h1>
           <p>
             {result.modelInEffect.model?.name} ({result.modelInEffect.tierLabel}) · {result.harnessInEffect?.name} · {lines.length} resource lines
           </p>
@@ -66,15 +54,15 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
       {result.blockingWarning && <div className="notice error">{result.blockingWarning}</div>}
 
       <div className="kpis" aria-label="Headline figures">
-        <Kpi label="Effort" before={int.format(totals.fullBaselinePD)} after={int.format(totals.adjustedPD)} unit="PD">
+        <Kpi to="effort-duration" label="Effort" before={int.format(totals.fullBaselinePD)} after={int.format(totals.adjustedPD)} unit="PD">
           <strong>−{int.format(totals.fullPdSaved)} PD</strong> · {pct(totals.fullPdSaved, totals.fullBaselinePD)}% less effort
         </Kpi>
-        <Kpi label="Duration" before={String(t.baselineWeeks)} after={String(t.aiWeeks)} unit="weeks">
+        <Kpi to="effort-duration" label="Duration" before={String(t.baselineWeeks)} after={String(t.aiWeeks)} unit="weeks">
           <strong>−{weeksSaved} weeks</strong> · {pct(weeksSaved, t.baselineWeeks)}% shorter
         </Kpi>
-        <Kpi label="Overall gain" after={fmtGain(totals.fullGain)} accent />
-        <div className="kpi kpi-cost-card">
-          <div className="kpi-label">AI cost</div>
+        <Kpi to="effort-duration" label="Overall gain" after={fmtGain(totals.fullGain)} accent />
+        <a className="kpi kpi-link kpi-cost-card" href="#token-costs" onClick={(e) => jumpTo(e, "token-costs")}>
+          <div className="kpi-label">Token costs</div>
           <ul className="kpi-plans">
             {PLANS.map((p) => {
               const c = result.costs![p];
@@ -88,148 +76,15 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
               );
             })}
           </ul>
-        </div>
+        </a>
       </div>
 
-      <section className="results-part" aria-labelledby="human-h">
-        <h2 id="human-h" className="part-title">Human effort</h2>
+      <section className="results-part" id="effort-duration" aria-labelledby="human-h">
+        <h2 id="human-h" className="part-title">Effort &amp; Duration</h2>
 
-      <section className="panel" aria-labelledby="roles-h">
-        <div className="panel-title">
-          <h2 id="roles-h">Gain per role</h2>
-          <p>Drag a slider to override a role’s gain ({config.slider.min}x–{config.slider.max}x). It changes the AI effort and timeline, and through them the seats.</p>
-        </div>
-        <div className="table-wrap">
-          <table className="roles-table">
-            <thead>
-              <tr>
-                <th>Role</th>
-                <th className="num">Baseline PD</th>
-                <th className="num">Complexity</th>
-                <th>Gain</th>
-                <th className="num">AI PD</th>
-                <th className="num">Saved</th>
-                <th className="num">AI cost · {PLAN_SHORT[state.pricingPlan]}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.roles.map((r) => (
-                <tr key={r.role} className={r.overridden ? "overridden" : ""}>
-                  <td className="role">{r.role}</td>
-                  <td className="num">{fmtPD(r.baselinePD)}</td>
-                  <td className="num muted-num">{fmt3(r.complexity)}</td>
-                  <td>
-                    {r.followsProject ? (
-                      <div className="gain-cell">
-                        <output>{fmtGain(r.appliedGain)}</output>
-                        <span className="hint">Follows project length: baseline staffing for the AI duration</span>
-                      </div>
-                    ) : (
-                    <div className="gain-cell">
-                      <input
-                        type="range"
-                        min={config.slider.min}
-                        max={config.slider.max}
-                        step={config.slider.step}
-                        value={r.appliedGain}
-                        onChange={(e) => dispatch({ type: "setOverride", role: r.role, gain: Number(e.target.value) })}
-                        aria-label={`Gain for ${r.role}`}
-                      />
-                      <output>{fmtGain(r.appliedGain)}</output>
-                      {r.overridden && (
-                        <>
-                          <button className="btn tiny" onClick={() => dispatch({ type: "setOverride", role: r.role, gain: null })}>Reset</button>
-                          <span className="hint">computed {fmtGain(r.computedGain)}</span>
-                        </>
-                      )}
-                      {result.lines.some((l) => l.role === r.role && l.followsProject) && (
-                        <span className="hint">
-                          {result.lines.filter((l) => l.role === r.role && l.followsProject).map((l) => l.line.title).join(", ")} follows project length
-                        </span>
-                      )}
-                    </div>
-                    )}
-                  </td>
-                  <td className="num">{fmtPD(r.adjustedPD)}</td>
-                  <td className="num">{fmtPD(r.pdSaved)}</td>
-                  <td className="num">{costText(planRole(r.role), plan.plan === "enterprise")}</td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td>Total</td>
-                <td className="num">{fmtPD(totals.baselinePD)}</td>
-                <td></td>
-                <td>{fmtGain(totals.overallGain)}</td>
-                <td className="num">{fmtPD(totals.adjustedPD)}</td>
-                <td className="num">{fmtPD(totals.pdSaved)}</td>
-                <td className="num">{costText({ seatMin: plan.estimate, usage: 0, min: plan.min, max: plan.max }, plan.plan === "enterprise")}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      </section>
-
-      {state.droppedLineIds.length > 0 && (
-        <p className="notice warn">
-          Dropped from the agentic process:{" "}
-          <strong>
-            {state.timeline!.lines.filter((l) => state.droppedLineIds.includes(l.id)).map((l) => (l.role ? `${l.title} (${l.role})` : l.title)).join(", ")}
-          </strong>
-          . Their{" "}
-          {int.format(totals.droppedPD)} baseline PD are no longer needed: the headline effort counts them as saved, and the
-          role table, AI timeline and AI cost leave them out. Change it in Staffing &amp; Skills.
-        </p>
-      )}
-
-      <div className="insight">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8h.01" />
-        </svg>
-        <p>
-          {t.durationRule === "slowestLine" ? (
-            <>
-              The AI duration is set by the slowest delivery line,{" "}
-              <strong>{slowest.line.techDomain} · {slowest.line.title} at {fmtGain(slowest.appliedGain)}</strong>.
-              {next && weeksWithoutSlowest != null && weeksWithoutSlowest < t.aiWeeks && (
-                <> Without it, the next slowest line ({next.line.techDomain} · {next.line.title} at {fmtGain(next.appliedGain)}) would allow about {weeksWithoutSlowest} weeks.</>
-              )}
-            </>
-          ) : (
-            <>
-              The delivery lines’ effort-weighted gain is <strong>{fmtGain(t.effortGain)}</strong>
-              {Math.abs(t.durationGain - t.effortGain) > 1e-9 && (
-                <>; the calendar shrinks less than the effort (handovers, approvals, dependencies), by{" "}
-                <strong>{fmtGain(t.durationGain)}</strong></>
-              )}
-              : {t.baselineWeeks} ÷ {fmtGain(t.durationGain)} → {t.aiWeeks} weeks.
-              {slowerLines.length > 0 && (
-                <> {slowerLines.map((l) => `${l.line.title} (${fmtGain(l.appliedGain)})`).join(", ")} {slowerLines.length === 1 ? "is" : "are"} slower than that, so {slowerLines.length === 1 ? "it gets" : "they get"} more people in {slowerLines.length === 1 ? "its" : "their"} window instead of stretching the plan.</>
-              )}
-            </>
-          )}
-          {followers.length > 0 && (
-            <>
-              {" "}{followers.map((l) => l.line.title).join(", ")} {followers.length === 1 ? "follows" : "follow"} the project length: baseline
-              staffing for the {t.aiWeeks} AI weeks, without setting them.
-            </>
-          )}
-        </p>
-      </div>
+      <RolePlan result={result} dispatch={dispatch} roundingPD={roundingPD} />
 
       <div className="split">
-        <section className="panel effort" aria-labelledby="effort-h">
-          <div className="panel-head">
-            <h2 id="effort-h">Effort by role</h2>
-            <div className="legend" aria-hidden="true">
-              <span><i className="sw base" />Baseline PD</span>
-              <span><i className="sw ai" />AI-adjusted PD</span>
-            </div>
-          </div>
-          <EffortBars roles={result.roles} />
-        </section>
-
         <section className="panel inputs" aria-labelledby="inputs-h">
           <h2 id="inputs-h">Inputs in effect</h2>
           <dl>
@@ -240,53 +95,12 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
             <div><dt>People</dt><dd>{native} AI Native · {adaptive} AI Adaptive</dd></div>
             <div><dt>Survey</dt><dd>{answered} of {config.survey.length} answered</dd></div>
           </dl>
-          {warnings.length === 0 ? (
-            <div className="status ok">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
-              No warnings
-            </div>
-          ) : (
-            <ul className="status warn-list">{warnings.map((w) => <li key={w}>{w}</li>)}</ul>
-          )}
         </section>
       </div>
 
-      <section className="panel" aria-labelledby="timeline-h">
-        <div className="panel-head">
-          <h2 id="timeline-h">AI timeline</h2>
-          <div className="legend" aria-hidden="true">
-            <span><i className="sw bar-base" />Baseline ({t.baselineWeeks} weeks)</span>
-            <span><i className="sw bar-ai" />AI plan ({t.aiWeeks} weeks), FTE per week</span>
-          </div>
-        </div>
-        <Gantt result={result} />
-        <p className="footnote">Client-side waiting time (approvals, test cycles) is not modelled.</p>
       </section>
 
-      <details className="panel">
-        <summary>Resource lines</summary>
-        <div className="table-wrap">
-          <table className="roles-table">
-            <thead>
-              <tr>
-                <th>Tech domain</th><th>Title</th><th>Role</th><th>Person capability</th>
-                <th className="num">Baseline PD</th><th className="num">Gain</th><th className="num">AI PD</th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.lines.map((l) => (
-                <tr key={l.line.id}>
-                  <td>{l.line.techDomain}</td><td>{l.line.title}</td><td>{l.role}</td><td>{l.capability}</td>
-                  <td className="num">{fmtPD(l.baselinePD)}</td><td className="num">{fmtGain(l.appliedGain)}</td><td className="num">{fmtPD(l.adjustedPD)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
-      </section>
-
-      <section className="results-part" aria-labelledby="token-h">
+      <section className="results-part" id="token-costs" aria-labelledby="token-h">
         <h2 id="token-h" className="part-title">Token costs</h2>
 
       <PlanCards result={result} plan={state.pricingPlan} billing={state.billing} dispatch={dispatch} />
@@ -299,16 +113,17 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
   );
 }
 
-/** Enterprise is a range (token rates by role and capability); Team and Individual are one fixed figure. */
-function costText(c: { seatMin: number; usage: number; min: number; max: number }, range: boolean): string {
-  return range ? `${fmtUSD(c.min)} – ${fmtUSD(c.max)}` : fmtUSD(c.seatMin + c.usage);
+/** Scrolls to a details section without changing the URL. */
+function jumpTo(e: React.MouseEvent, id: string) {
+  e.preventDefault();
+  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-function Kpi({ label, before, after, unit, accent, children }: {
-  label: string; before?: string; after: string; unit?: string; accent?: boolean; children?: React.ReactNode;
+function Kpi({ to, label, before, after, unit, accent, children }: {
+  to: string; label: string; before?: string; after: string; unit?: string; accent?: boolean; children?: React.ReactNode;
 }) {
   return (
-    <div className="kpi">
+    <a className="kpi kpi-link" href={`#${to}`} onClick={(e) => jumpTo(e, to)}>
       <div className="kpi-label">{label}</div>
       <div className="kpi-figure">
         {before && <span className="kpi-before"><span className="sr-only">from </span><s>{before}</s><span className="sr-only"> to</span></span>}
@@ -316,67 +131,221 @@ function Kpi({ label, before, after, unit, accent, children }: {
         {unit && <span className="kpi-unit">{unit}</span>}
       </div>
       {children && <div className="kpi-sub">{children}</div>}
-    </div>
+    </a>
   );
 }
 
-function EffortBars({ roles }: { roles: CalcResult["roles"] }) {
-  const max = Math.max(1, ...roles.map((r) => r.baselinePD));
-  const w = (v: number) => `${Math.max(0.5, (v / max) * 82).toFixed(2)}%`;
+/** A gain slider (role or line), bounded by the role's range. */
+function GainSlider({ role, value, label, onChange }: { role: Role; value: number; label: string; onChange: (g: number) => void }) {
+  const max = config.gainRanges[role].maxGain;
   return (
-    <ul className="effort-bars">
-      {roles.map((r) => (
-        <li key={r.role}>
-          <span className="eb-role">{r.role}</span>
-          <span className="eb-bars">
-            <span className="eb-row"><span className="eb-bar base" style={{ width: w(r.baselinePD) }} /><span className="eb-val">{int.format(r.baselinePD)}</span></span>
-            <span className="eb-row"><span className="eb-bar ai" style={{ width: w(r.adjustedPD) }} /><span className="eb-val strong">{fmtPD(r.adjustedPD)}</span></span>
-          </span>
-          <span className="eb-gain">{fmtGain(r.appliedGain)}</span>
-        </li>
-      ))}
-    </ul>
+    <input
+      type="range"
+      min={config.slider.min}
+      max={max}
+      step={config.slider.step}
+      value={Math.min(value, max)}
+      onChange={(e) => onChange(Number(e.target.value))}
+      aria-label={`${label}, ${config.slider.min}x to ${max}x`}
+    />
   );
 }
 
-function Gantt({ result }: { result: CalcResult }) {
+/**
+ * Effort and timeline. Legend toggles: Baseline (traditional staffing, the lines as they are), AI plan (lines grouped
+ * by the agentic roles of Staffing & Skills, with gain sliders per role and per line) and Details (complexity, domain,
+ * capability and the slider limits).
+ */
+function RolePlan({ result, dispatch, roundingPD }: { result: CalcResult; dispatch: Dispatch<Action>; roundingPD: number }) {
+  const [showBase, setShowBase] = useState(true);
+  const [showAi, setShowAi] = useState(true);
+  const [details, setDetails] = useState(false);
   const t = result.aiTimeline!;
   const active = result.lines.filter((l) => l.activeWeeks > 0);
   const start0 = Math.min(...active.map((l) => l.start));
   const N = t.baselineWeeks;
   const pos = (w: number) => `${((w / N) * 100).toFixed(2)}%`;
   const ticks = [...new Set([1, Math.round(N / 4), Math.round(N / 2), Math.round((3 * N) / 4), N])].filter((w) => w >= 1);
+  const totals = result.totals;
+  // At least one of the timelines stays on.
+  const toggleBase = () => (showBase && !showAi ? (setShowAi(true), setShowBase(false)) : setShowBase(!showBase));
+  const toggleAi = () => (showAi && !showBase ? (setShowBase(true), setShowAi(false)) : setShowAi(!showAi));
+  const baselineOnly = !showAi;
+
+  const axis = (
+    <div className="g-row g-axis" role="row">
+      <span role="columnheader"><span className="sr-only">{baselineOnly ? "Resource line" : "Role and resource line"}</span></span>
+      <span className="g-track" role="columnheader" aria-label="Weeks">
+        <span className="g-scale">
+          {ticks.map((w) => <span key={w} className="g-tick" style={{ left: pos(w - 0.5) }}>W{w}</span>)}
+        </span>
+      </span>
+      <span className="g-effort" role="columnheader">{baselineOnly ? "Baseline PD" : showBase ? "PD · baseline → AI" : "AI PD"}</span>
+    </div>
+  );
+
+  const baseBar = (l: (typeof active)[number]) => (
+    <span className="g-base" style={{ left: pos(l.start - start0), width: pos(l.end - l.start) }} />
+  );
+
   return (
-    <div className="table-wrap">
-      <div className="gantt" role="table" aria-label="Baseline and AI timeline per resource line">
-        <div className="g-row g-axis" role="row">
-          <span role="columnheader"><span className="sr-only">Resource line</span></span>
-          <span className="g-track" role="columnheader" aria-label="Weeks">
-            <span className="g-scale">
-              {ticks.map((w) => <span key={w} className="g-tick" style={{ left: pos(w - 0.5) }}>W{w}</span>)}
-            </span>
-          </span>
+    <section className="panel" aria-labelledby="plan-h">
+      <div className="panel-head">
+        <h2 id="plan-h">{baselineOnly ? "Traditional staffing" : "Effort and timeline by role"}</h2>
+        <div className="legend legend-toggles" role="group" aria-label="Show on the chart">
+          <button type="button" className="legend-btn" aria-pressed={showBase} onClick={toggleBase}>
+            <i className="sw bar-base" />Baseline ({t.baselineWeeks} weeks)
+          </button>
+          <button type="button" className="legend-btn" aria-pressed={showAi} onClick={toggleAi}>
+            <i className="sw bar-ai" />AI plan ({t.aiWeeks} weeks), FTE
+          </button>
+          <button type="button" className="legend-btn" aria-pressed={details} onClick={() => setDetails(!details)}>
+            <i className="sw sw-details" />Details
+          </button>
         </div>
-        {active.map((l) => {
-          const a = t.lines.find((x) => x.lineId === l.line.id)!;
-          const label = `Baseline W${l.start - start0 + 1}–W${l.end - start0}; AI plan W${a.startWeek + 1}–W${a.endWeek} at ${fmt2(a.fte)} FTE`;
-          return (
-            <div className="g-row" role="row" key={l.line.id}>
-              <span className="g-label" role="rowheader">
-                <span className="g-title">{l.line.title}</span>
-                <span className="g-sub">{l.line.techDomain}{l.capability === "AI Adaptive" ? " · AI Adaptive" : ""} · {l.followsProject ? "follows project length" : fmtGain(l.appliedGain)}</span>
-              </span>
-              <span className="g-track" role="cell" aria-label={label}>
-                <span className="g-scale">
-                  <span className="g-base" style={{ left: pos(l.start - start0), width: pos(l.end - l.start) }} />
-                  <span className="g-ai" style={{ left: pos(a.startWeek), width: pos(a.endWeek - a.startWeek) }} />
-                  <span className="g-fte" style={{ left: `calc(${pos(a.endWeek)} + 8px)` }}>{fmt2(a.fte)} FTE</span>
+      </div>
+      <div className="table-wrap">
+        {baselineOnly ? (
+          <div className="gantt role-plan base-only" role="table" aria-label="Traditional staffing per resource line">
+            {axis}
+            {active.map((l) => (
+              <div className="g-row g-line g-flat" role="row" key={l.line.id}>
+                <span className="g-label" role="rowheader">
+                  <span className="g-title">{l.line.title}</span>
+                  {details && <span className="g-sub">{[l.line.techDomain, l.line.name].filter(Boolean).join(" · ")}</span>}
                 </span>
+                <span className="g-track" role="cell" aria-label={`W${l.start - start0 + 1}–W${l.end - start0} at ${fmt2(l.avgBaselineFte)} FTE on average`}>
+                  <span className="g-scale">
+                    {baseBar(l)}
+                    <span className="g-fte" style={{ left: `calc(${pos(l.end - start0)} + 8px)` }}>{fmt2(l.avgBaselineFte)} FTE</span>
+                  </span>
+                </span>
+                <span className="g-effort" role="cell"><span className="g-pd"><strong>{int.format(l.baselinePD)}</strong></span></span>
+              </div>
+            ))}
+            <div className="g-row g-total" role="row">
+              <span className="g-label" role="rowheader"><span className="g-title">Total</span></span>
+              <span role="cell" className="g-sub"><strong>{t.baselineWeeks} weeks</strong></span>
+              <span className="g-effort" role="cell"><span className="g-pd"><strong>{int.format(totals.baselinePD)}</strong></span></span>
+            </div>
+          </div>
+        ) : (
+          <div className="gantt role-plan" role="table" aria-label="Gain, effort, FTE and timeline per role and resource line">
+            {axis}
+            {result.roles.map((r) => {
+              const lines = active.filter((l) => l.role === r.role);
+              if (lines.length === 0) return null;
+              const delivery = lines.filter((l) => !l.followsProject);
+              const perLine = delivery.length > 1;
+              return (
+                <div className="g-group" role="rowgroup" key={r.role}>
+                  <div className={`g-row g-role ${r.overridden ? "overridden" : ""}`} role="row">
+                    <span className="g-label" role="rowheader">
+                      <span className="g-title">{r.role}</span>
+                      {details && <span className="g-sub">Complexity {fmt3(r.complexity)} · computed {fmtGain(r.computedGain)}</span>}
+                    </span>
+                    <span role="cell">
+                      {r.followsProject ? (
+                        <div className="gain-cell">
+                          <output>{fmtGain(r.appliedGain)}</output>
+                          <span className="hint">Follows project length: baseline staffing for the AI duration</span>
+                        </div>
+                      ) : (
+                        <div className="gain-cell">
+                          <GainSlider role={r.role} value={r.appliedGain} label={`Gain for ${r.role}`}
+                            onChange={(g) => dispatch({ type: "setOverride", role: r.role, gain: g })} />
+                          <output>{fmtGain(r.appliedGain)}</output>
+                          {r.overridden && (
+                            <button className="btn tiny" onClick={() => {
+                              dispatch({ type: "setOverride", role: r.role, gain: null });
+                            }}>Reset</button>
+                          )}
+                          {details && <span className="hint">max {fmtGain(config.gainRanges[r.role].maxGain)}</span>}
+                        </div>
+                      )}
+                    </span>
+                    <span className="g-effort" role="cell">
+                      <span className="g-pd">{showBase && <span className="g-was">{int.format(r.baselinePD)} →</span>} <strong>{fmtPD(r.adjustedPD)}</strong></span>
+                      {details && <span className="g-sub">−{fmtPD(r.pdSaved)} PD saved</span>}
+                    </span>
+                  </div>
+                  {lines.map((l) => {
+                    const a = t.lines.find((x) => x.lineId === l.line.id)!;
+                    const label = `Baseline W${l.start - start0 + 1}–W${l.end - start0} at ${fmt2(l.avgBaselineFte)} FTE; AI plan W${a.startWeek + 1}–W${a.endWeek} at ${fmt2(a.fte)} FTE`;
+                    const rounding = l.adjustedPD - l.requiredPD;
+                    return (
+                      <div className={`g-row g-line ${l.overridden ? "overridden" : ""}`} role="row" key={l.line.id}>
+                        <span className="g-label" role="rowheader">
+                          <span className="g-name">{l.line.title}</span>
+                          {perLine && !l.followsProject && (
+                            <span className="gain-cell line-gain">
+                              <GainSlider role={l.role} value={l.appliedGain} label={`Gain for ${l.line.title}`}
+                                onChange={(g) => dispatch({ type: "setLineOverride", lineId: l.line.id, gain: g })} />
+                              <output>{fmtGain(l.appliedGain)}</output>
+                              {l.overridden && (
+                                <button className="btn tiny" onClick={() => dispatch({ type: "setLineOverride", lineId: l.line.id, gain: null })}>Reset</button>
+                              )}
+                            </span>
+                          )}
+                          {details && (
+                            <span className="g-sub">
+                              {l.line.techDomain}{l.capability === "AI Adaptive" ? " · AI Adaptive" : ""} · {l.followsProject ? "follows project length" : `computed ${fmtGain(l.computedGain)}`}
+                            </span>
+                          )}
+                        </span>
+                        <span className="g-track" role="cell" aria-label={label}>
+                          <span className="g-scale">
+                            {showBase && baseBar(l)}
+                            <span className="g-ai" style={{ left: pos(a.startWeek), width: pos(a.endWeek - a.startWeek) }} />
+                            <span className="g-fte" style={{ left: `calc(${pos(a.endWeek)} + 8px)` }}>{fmtFte(a.fte)} FTE</span>
+                          </span>
+                        </span>
+                        <span className="g-effort" role="cell">
+                          {lines.length > 1 && (
+                            <span className="g-pd">{showBase && <span className="g-was">{int.format(l.baselinePD)} →</span>} {fmtPD(l.adjustedPD)}</span>
+                          )}
+                          {details && rounding > 0.05 && (
+                            <span className="g-sub" title={`${fmtPD(l.requiredPD)} PD at the gain; ${fmtPD(l.adjustedPD)} PD at ${fmt2(a.fte)} FTE`}>
+                              incl. +{fmtPD(rounding)} FTE rounding
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+            <div className="g-row g-total" role="row">
+              <span className="g-label" role="rowheader"><span className="g-title">Total</span></span>
+              <span role="cell" className="g-sub">
+                Overall gain <strong>{fmtGain(totals.overallGain)}</strong> · {showBase && <>{t.baselineWeeks} → </>}<strong>{t.aiWeeks} weeks</strong>
+              </span>
+              <span className="g-effort" role="cell">
+                <span className="g-pd">{showBase && <span className="g-was">{int.format(totals.baselinePD)} →</span>} <strong>{fmtPD(totals.adjustedPD)}</strong></span>
+                <span className="g-sub">−{fmtPD(totals.pdSaved)} PD saved</span>
               </span>
             </div>
-          );
-        })}
+          </div>
+        )}
       </div>
-    </div>
+      {details && (
+        <div className="chart-notes">
+          <p className="panel-note">
+            {baselineOnly
+              ? "The baseline as the timeline gives it: each resource line with its own title, weeks, average FTE and PD."
+              : <>Drag a role’s slider to set the gain for all its lines, or a line’s slider for that line alone, from {config.slider.min}x up to the role’s maximum. It changes the AI effort, the timeline and the FTE.</>}
+          </p>
+          {!baselineOnly && roundingPD > 0.05 && (
+            <p className="panel-note staffing-note">
+              FTE is staffable: each line works one FTE in {Math.round((config.fteRounding?.step ?? 0) * 100)}% steps, rounded up, and
+              only the weeks its effort needs at that FTE, so some bars end before the plan does. This adds{" "}
+              <strong>{fmtPD(roundingPD)} PD</strong> in all; the effort, gain and costs include it.
+            </p>
+          )}
+          <p className="footnote">Client-side waiting time (approvals, test cycles) is not modelled.</p>
+        </div>
+      )}
+    </section>
   );
 }

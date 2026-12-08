@@ -148,6 +148,8 @@ export interface EstimationConfig {
   followsProject: { roles: Role[]; titleContains: string[] };
   /** What sets the AI duration (config/staffing.json). */
   aiDurationRule: { rule: "effortWeighted" | "slowestLine"; calendarElasticity?: { value: number } };
+  /** AI plan FTE rounding (config/staffing.json): steps of `step`, at least `min`. */
+  fteRounding?: { step: number; min: number };
   /** Extra AI effort for review, rework and coordination (0.3 = +30%); divides computed gains. */
   aiOverhead?: { share: number };
   survey: SurveyQuestion[];
@@ -168,6 +170,8 @@ export interface CalcInput {
   answers: Partial<Record<QuestionId, SurveyAnswer>>;
   /** Manual gain per role (slider). Absent = use computed gain. */
   overrides: Partial<Record<Role, number>>;
+  /** Manual gain per resource line (by line id); wins over the role's override. */
+  lineOverrides?: Record<string, number>;
   /** Lines the operator left out of the agentic process (by line id): no AI effort, seats or tokens. */
   droppedLineIds?: string[];
   /** Annual or monthly prices for Team and Individual (all roles). Absent = pricing.defaultBilling. */

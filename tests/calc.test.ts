@@ -2,7 +2,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
-import { calculate, NO_MODEL_WARNING } from "../lib/calc";
+import { calculate, staffLine, NO_MODEL_WARNING } from "../lib/calc";
+import { weekFte } from "../lib/pricing";
 import { config, modelCatalog } from "../lib/config";
 import { proposeRole } from "../lib/roleMapping";
 import { parseTimeline, TimelineParseError } from "../lib/timelineParser";
@@ -28,6 +29,8 @@ const specCfg: EstimationConfig = {
   aiDurationRule: { rule: "slowestLine", calendarElasticity: { value: 1 } },
   // The spec's gains have no AI overhead.
   aiOverhead: { share: 0 },
+  // The spec's FTEs are not rounded to staffable figures.
+  fteRounding: { step: 0, min: 0 },
   gainRanges: Object.fromEntries(config.roles.map((r) => [r, { floor: 1.5, minPotential: 2, maxGain: 10 }])) as EstimationConfig["gainRanges"],
   // The spec's person factors (AI Adaptive 0.6); the shipped config is more cautious.
   personFactors: { "AI Native": 1, "AI Adaptive": 0.6 },
@@ -401,9 +404,9 @@ describe("seats per staffing line", () => {
     const timeline = {
       baselineWeeks: 12, slowestGain: 1.5, slowestLineId: null, durationRule: "slowestLine" as const, effortGain: 1.5, durationGain: 1.5, aiWeeks: 12,
       lines: [
-        { lineId: "a", startWeek: 0, endWeek: 12, weeks: 12, fte: 0.6, adjustedPD: 36 },
-        { lineId: "b", startWeek: 0, endWeek: 4, weeks: 4, fte: 1.2, adjustedPD: 24 }, // only month 1
-        { lineId: "c", startWeek: 8, endWeek: 9, weeks: 1, fte: 0.3, adjustedPD: 1.5 }, // QA, one week in month 3
+        { lineId: "a", startWeek: 0, endWeek: 12, weeks: 12, fte: 0.6, adjustedPD: 36, requiredPD: 36 },
+        { lineId: "b", startWeek: 0, endWeek: 4, weeks: 4, fte: 1.2, adjustedPD: 24, requiredPD: 24 }, // only month 1
+        { lineId: "c", startWeek: 8, endWeek: 9, weeks: 1, fte: 0.3, adjustedPD: 1.5, requiredPD: 1.5 }, // QA, one week in month 3
       ],
     };
     const seats = lineSeats([line("a", "Agentic Full Stack Engineer"), line("b", "Agentic Full Stack Engineer"), line("c", "QA")], timeline, specCfg);
@@ -456,7 +459,8 @@ describe("lines that follow the project length (level of effort)", () => {
   it("sets the AI duration from the delivery lines' effort-weighted gain by default", () => {
     const res = calculate(lofInput(), config, modelCatalog);
     const delivery = res.lines.filter((l) => !l.followsProject);
-    const g = delivery.reduce((a, l) => a + l.baselinePD, 0) / delivery.reduce((a, l) => a + l.adjustedPD, 0);
+    // The duration uses the effort the gains require, before FTE rounding.
+    const g = delivery.reduce((a, l) => a + l.baselinePD, 0) / delivery.reduce((a, l) => a + l.requiredPD, 0);
     expect(res.aiTimeline!.durationRule).toBe("effortWeighted");
     // The calendar shrinks by gain ^ calendarElasticity.
     const cal = Math.pow(g, config.aiDurationRule.calendarElasticity!.value);
@@ -474,8 +478,8 @@ describe("lines that follow the project length (level of effort)", () => {
     expect(old.aiTimeline!.aiWeeks).toBeGreaterThanOrEqual(25);
     expect(slow.aiTimeline!.aiWeeks).toBeLessThanOrEqual(old.aiTimeline!.aiWeeks * 0.7);
     const a = slow.aiTimeline!.lines.find((x) => x.lineId === ux.id)!;
-    expect(a.adjustedPD).toBeCloseTo(slow.lines.find((l) => l.line.id === ux.id)!.baselinePD / 1.1, 9);
-    expect(a.fte).toBeCloseTo(a.adjustedPD / (a.weeks * config.aiWeekWorkingDays), 9);
+    expect(a.requiredPD).toBeCloseTo(slow.lines.find((l) => l.line.id === ux.id)!.baselinePD / 1.1, 9);
+    expect(a.adjustedPD).toBeCloseTo(a.fte * a.weeks * config.aiWeekWorkingDays, 9);
   });
 
   it("keeps level-of-effort lines at their baseline staffing for the AI duration", () => {
@@ -558,5 +562,57 @@ describe("roles in the cost tables", () => {
     const r = calculate(input({ droppedLineIds: lines().map((l) => l.id) }), config, modelCatalog);
     expect(r.ready).toBe(false);
     expect(r.missing.join(" ")).toMatch(/Every line is dropped/);
+  });
+});
+
+describe("staffable FTE (fteRounding)", () => {
+  const days = 5;
+
+  it("staffs 0.45 FTE over 13 weeks at 0.5 FTE for 12 weeks", () => {
+    expect(staffLine(0.45 * 13 * days, 13, days, config)).toEqual({ fte: 0.5, weeks: 12 });
+  });
+
+  it("keeps an exact step as it is", () => {
+    expect(staffLine(0.6 * 10 * days, 10, days, config)).toEqual({ fte: 0.6, weeks: 10 });
+  });
+
+  it("raises a tiny FTE to the minimum and shortens the line", () => {
+    const s = staffLine(0.03 * 10 * days, 10, days, config);
+    expect(s.fte).toBe(config.fteRounding!.min);
+    expect(s.weeks).toBeLessThan(10);
+    expect(s.fte * s.weeks * days).toBeGreaterThanOrEqual(0.03 * 10 * days - 1e-9);
+  });
+
+  it("staffs every AI plan line at one FTE in 10% steps, within its window, within a week of the effort", () => {
+    const res = calculate(workedExample(), config, modelCatalog);
+    for (const a of res.aiTimeline!.lines) {
+      expect(Math.round(a.fte * 10) / 10, a.lineId).toBeCloseTo(a.fte, 9);
+      expect(a.endWeek).toBeLessThanOrEqual(res.aiTimeline!.aiWeeks);
+      expect(a.adjustedPD).toBeGreaterThanOrEqual(a.requiredPD - 1e-9);
+      expect(a.adjustedPD - a.requiredPD).toBeLessThan(a.fte * config.aiWeekWorkingDays + 1e-9);
+    }
+    const staffed = res.lines.reduce((a, l) => a + l.adjustedPD, 0);
+    expect(res.totals.adjustedPD).toBeCloseTo(staffed, 9);
+  });
+
+  it("keeps a gain override inside the role's range", () => {
+    const res = calculate({ ...workedExample(), overrides: { DevOps: 9 } }, config, modelCatalog);
+    expect(res.roles.find((r) => r.role === "DevOps")!.appliedGain).toBe(config.gainRanges.DevOps.maxGain);
+  });
+});
+
+describe("gain override per line", () => {
+  it("lets one line of a role have its own gain, and gives the role its lines' weighted gain", () => {
+    const ex = workedExample();
+    const dev = ex.timeline!.lines.filter((l) => l.role === "Agentic Full Stack Engineer");
+    const res = calculate({ ...ex, overrides: { "Agentic Full Stack Engineer": 3 }, lineOverrides: { [dev[0].id]: 2 } }, specCfg, modelCatalog);
+    const lines = res.lines.filter((l) => l.role === "Agentic Full Stack Engineer");
+    expect(lines[0].appliedGain).toBe(2);
+    expect(lines[0].overridden).toBe(true);
+    expect(lines[1].appliedGain).toBe(3);
+    const role = res.roles.find((r) => r.role === "Agentic Full Stack Engineer")!;
+    const bpd = lines.reduce((a, l) => a + l.baselinePD, 0);
+    expect(role.appliedGain).toBeCloseTo(bpd / lines.reduce((a, l) => a + l.baselinePD / l.appliedGain, 0), 9);
+    expect(role.overridden).toBe(true);
   });
 });
