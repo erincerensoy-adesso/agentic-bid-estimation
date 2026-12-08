@@ -147,17 +147,17 @@
   ],
   "weights": {
     "_comment": "Weight 0–3 per question and role: how much that factor limits AI gain for that role.",
-    "Q1": { "Delivery Manager": 2, "RE": 2, "QA": 3, "UX-UI": 0, "Architect": 3, "Dev": 3, "DevOps": 2 },
-    "Q2": { "Delivery Manager": 1, "RE": 2, "QA": 3, "UX-UI": 0, "Architect": 3, "Dev": 3, "DevOps": 2 },
-    "Q3": { "Delivery Manager": 2, "RE": 3, "QA": 3, "UX-UI": 1, "Architect": 2, "Dev": 2, "DevOps": 2 },
-    "Q4": { "Delivery Manager": 2, "RE": 1, "QA": 3, "UX-UI": 0, "Architect": 3, "Dev": 2, "DevOps": 3 },
-    "Q5": { "Delivery Manager": 0, "RE": 1, "QA": 1, "UX-UI": 3, "Architect": 0, "Dev": 2, "DevOps": 0 },
-    "Q6": { "Delivery Manager": 1, "RE": 2, "QA": 2, "UX-UI": 1, "Architect": 3, "Dev": 3, "DevOps": 2 },
-    "Q7": { "Delivery Manager": 1, "RE": 1, "QA": 2, "UX-UI": 0, "Architect": 2, "Dev": 3, "DevOps": 2 },
-    "Q8": { "Delivery Manager": 1, "RE": 1, "QA": 2, "UX-UI": 0, "Architect": 3, "Dev": 2, "DevOps": 3 },
-    "Q9": { "Delivery Manager": 2, "RE": 3, "QA": 2, "UX-UI": 2, "Architect": 2, "Dev": 2, "DevOps": 0 },
-    "Q10": { "Delivery Manager": 0, "RE": 0, "QA": 1, "UX-UI": 0, "Architect": 2, "Dev": 3, "DevOps": 2 },
-    "Q11": { "Delivery Manager": 3, "RE": 2, "QA": 1, "UX-UI": 2, "Architect": 1, "Dev": 1, "DevOps": 1 },
-    "Q12": { "Delivery Manager": 1, "RE": 1, "QA": 3, "UX-UI": 0, "Architect": 1, "Dev": 1, "DevOps": 1 }
+    "Q1": { "Delivery Manager": 2, "RE": 2, "QA": 3, "UX-UI": 0, "Agentic SDLC Architect": 3, "Agentic Full Stack Engineer": 3, "DevOps": 2 },
+    "Q2": { "Delivery Manager": 1, "RE": 2, "QA": 3, "UX-UI": 0, "Agentic SDLC Architect": 3, "Agentic Full Stack Engineer": 3, "DevOps": 2 },
+    "Q3": { "Delivery Manager": 2, "RE": 3, "QA": 3, "UX-UI": 1, "Agentic SDLC Architect": 2, "Agentic Full Stack Engineer": 2, "DevOps": 2 },
+    "Q4": { "Delivery Manager": 2, "RE": 1, "QA": 3, "UX-UI": 0, "Agentic SDLC Architect": 3, "Agentic Full Stack Engineer": 2, "DevOps": 3 },
+    "Q5": { "Delivery Manager": 0, "RE": 1, "QA": 1, "UX-UI": 3, "Agentic SDLC Architect": 0, "Agentic Full Stack Engineer": 2, "DevOps": 0 },
+    "Q6": { "Delivery Manager": 1, "RE": 2, "QA": 2, "UX-UI": 1, "Agentic SDLC Architect": 3, "Agentic Full Stack Engineer": 3, "DevOps": 2 },
+    "Q7": { "Delivery Manager": 1, "RE": 1, "QA": 2, "UX-UI": 0, "Agentic SDLC Architect": 2, "Agentic Full Stack Engineer": 3, "DevOps": 2 },
+    "Q8": { "Delivery Manager": 1, "RE": 1, "QA": 2, "UX-UI": 0, "Agentic SDLC Architect": 3, "Agentic Full Stack Engineer": 2, "DevOps": 3 },
+    "Q9": { "Delivery Manager": 2, "RE": 3, "QA": 2, "UX-UI": 2, "Agentic SDLC Architect": 2, "Agentic Full Stack Engineer": 2, "DevOps": 0 },
+    "Q10": { "Delivery Manager": 0, "RE": 0, "QA": 1, "UX-UI": 0, "Agentic SDLC Architect": 2, "Agentic Full Stack Engineer": 3, "DevOps": 2 },
+    "Q11": { "Delivery Manager": 3, "RE": 2, "QA": 1, "UX-UI": 2, "Agentic SDLC Architect": 1, "Agentic Full Stack Engineer": 1, "DevOps": 1 },
+    "Q12": { "Delivery Manager": 1, "RE": 1, "QA": 3, "UX-UI": 0, "Agentic SDLC Architect": 1, "Agentic Full Stack Engineer": 1, "DevOps": 1 }
   }
 }

@@ -98,8 +98,12 @@ export interface Totals {
   pdSaved: number;
   overallGain: number;
   fteMonths: number;
-  /** Baseline PD of the roles dropped from the agentic process (not in baselinePD or the AI plan). */
+  /** Baseline PD of the lines dropped from the agentic process (not in baselinePD or the AI plan). */
   droppedPD: number;
+  /** Headline figures against the whole baseline: dropped lines count as effort the AI plan no longer needs. */
+  fullBaselinePD: number;
+  fullPdSaved: number;
+  fullGain: number;
 }
 
 export interface CalcResult {
@@ -221,15 +225,16 @@ export function missingInputs(input: CalcInput, cfg: EstimationConfig): string[]
   const t = input.timeline;
   if (!t || t.lines.length === 0) missing.push("Upload and parse the baseline timeline.");
   else {
-    const dropped = input.droppedRoles ?? [];
-    const noRole = t.lines.filter((l) => !l.role).length;
-    const noCap = t.lines.filter((l) => !l.capability && !(l.role && dropped.includes(l.role))).length;
+    const dropped = input.droppedLineIds ?? [];
+    const kept = t.lines.filter((l) => !dropped.includes(l.id));
+    const noRole = kept.filter((l) => !l.role).length;
+    const noCap = kept.filter((l) => !l.capability).length;
     if (noRole) missing.push(`${noRole} resource line(s) have no role.`);
     if (noCap) missing.push(`${noCap} resource line(s) have no person capability.`);
-    if (noRole === 0 && t.lines.every((l) => l.role && dropped.includes(l.role))) {
-      missing.push("Every role is dropped from the agentic process; keep at least one.");
-    } else if (noRole === 0 && !t.lines.some((l) => !dropped.includes(l.role as Role) && l.fte.some((f) => f > 0))) {
-      missing.push("No kept resource line has any FTE; keep a role that is staffed.");
+    if (kept.length === 0) {
+      missing.push("Every line is dropped from the agentic process; keep at least one.");
+    } else if (!kept.some((l) => l.fte.some((f) => f > 0))) {
+      missing.push("No kept resource line has any FTE; keep a line that is staffed.");
     }
   }
   if (input.allowedModelIds.length === 0) missing.push("Select at least one allowed model.");
@@ -241,7 +246,7 @@ export function missingInputs(input: CalcInput, cfg: EstimationConfig): string[]
 }
 
 function emptyTotals(): Totals {
-  return { baselinePD: 0, adjustedPD: 0, pdSaved: 0, overallGain: 0, fteMonths: 0, droppedPD: 0 };
+  return { baselinePD: 0, adjustedPD: 0, pdSaved: 0, overallGain: 0, fteMonths: 0, droppedPD: 0, fullBaselinePD: 0, fullPdSaved: 0, fullGain: 0 };
 }
 
 export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: ModelEntry[]): CalcResult {
@@ -277,8 +282,8 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
     potential[role] = gainPotential(complexity[role], role, cfg);
   }
 
-  const dropped = input.droppedRoles ?? [];
-  const lines: LineResult[] = timeline.lines.filter((line) => !dropped.includes(line.role as Role)).map((line) => {
+  const dropped = input.droppedLineIds ?? [];
+  const lines: LineResult[] = timeline.lines.filter((line) => !dropped.includes(line.id)).map((line) => {
     const role = line.role as Role;
     const capability = line.capability as Capability;
     const pd = baselinePD(line.fte, timeline.workingDays);
@@ -360,8 +365,11 @@ export function calculate(input: CalcInput, cfg: EstimationConfig, catalog: Mode
   totals.overallGain = totals.adjustedPD > EPS ? totals.baselinePD / totals.adjustedPD : 0;
 
   totals.droppedPD = timeline.lines
-    .filter((l) => dropped.includes(l.role as Role))
+    .filter((l) => dropped.includes(l.id))
     .reduce((a, l) => a + baselinePD(l.fte, timeline.workingDays), 0);
+  totals.fullBaselinePD = totals.baselinePD + totals.droppedPD;
+  totals.fullPdSaved = totals.fullBaselinePD - totals.adjustedPD;
+  totals.fullGain = totals.adjustedPD > EPS ? totals.fullBaselinePD / totals.adjustedPD : 0;
 
   const costs = aiTimeline ? computePlanCosts(lines, roles, aiTimeline, cfg, input.billing) : null;
   return { ...base, lines, roles, totals, aiTimeline, costs };

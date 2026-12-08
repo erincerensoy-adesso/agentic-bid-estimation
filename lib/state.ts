@@ -29,8 +29,8 @@ export interface BidState {
   overrides: Partial<Record<Role, number>>;
   /** Claude plan shown in the headline cost and the role table. */
   pricingPlan: PricingPlan;
-  /** Roles left out of the agentic process (set in Staffing & Skills). */
-  droppedRoles: Role[];
+  /** Lines left out of the agentic process, by line id (set in Staffing & Skills). */
+  droppedLineIds: string[];
   /** Annual or monthly prices for Team and Individual, for every role. */
   billing: Billing;
 }
@@ -47,7 +47,7 @@ export const initialState: BidState = {
   answers: {},
   overrides: {},
   pricingPlan: "enterprise",
-  droppedRoles: [],
+  droppedLineIds: [],
   billing: config.pricing.defaultBilling,
 };
 
@@ -69,6 +69,8 @@ export type Action =
   | { type: "setAnswer"; q: QuestionId; level: Level | null }
   | { type: "setOverride"; role: Role; gain: number | null }
   | { type: "setPricingPlan"; plan: PricingPlan }
+  | { type: "setLineDropped"; lineId: string; dropped: boolean }
+  /** Drops or restores every line of a role at once (Role mix). */
   | { type: "setRoleDropped"; role: Role; dropped: boolean }
   | { type: "setBilling"; billing: Billing };
 
@@ -82,12 +84,33 @@ function toggle(list: string[], id: string, on: boolean): string[] {
   return on ? [...without, id] : without;
 }
 
+/** Role names used before the roles were renamed, and what they are called now. */
+const RENAMED_ROLES: Record<string, Role> = { Architect: "Agentic SDLC Architect", Dev: "Agentic Full Stack Engineer" };
+const renamedRole = <T extends string | null>(r: T): T => ((r && RENAMED_ROLES[r]) ?? r) as T;
+
+/** A bid saved before the role renames: its lines, overrides and dropped roles use the new names. */
+function renameRoles(st: BidState): BidState {
+  const legacy = (st as { droppedRoles?: string[] }).droppedRoles;
+  return {
+    ...st,
+    timeline: st.timeline && { ...st.timeline, lines: st.timeline.lines.map((l) => ({ ...l, role: renamedRole(l.role) })) },
+    overrides: Object.fromEntries(Object.entries(st.overrides ?? {}).map(([r, g]) => [renamedRole(r), g])),
+    ...(legacy ? { droppedRoles: legacy.map((r) => renamedRole(r)) } : {}),
+  } as BidState;
+}
+
 export function reducer(s: BidState, a: Action): BidState {
   switch (a.type) {
     case "reset":
       return initialState;
     case "load": {
-      const loaded = { ...initialState, ...a.state, prefill: { state: "idle" as const } };
+      const loaded = renameRoles({ ...initialState, ...a.state, prefill: { state: "idle" as const } });
+      // Bids saved before lines could be dropped one by one hold dropped roles: drop those roles' lines instead.
+      const legacy = (loaded as { droppedRoles?: Role[] }).droppedRoles;
+      if (!a.state.droppedLineIds && legacy?.length && loaded.timeline) {
+        loaded.droppedLineIds = loaded.timeline.lines.filter((l) => l.role && legacy.includes(l.role)).map((l) => l.id);
+      }
+      delete (loaded as { droppedRoles?: Role[] }).droppedRoles;
       return { ...loaded, answers: enforceLinks(loaded.answers, config) };
     }
     case "setMeta":
@@ -118,7 +141,7 @@ export function reducer(s: BidState, a: Action): BidState {
       return { ...s, answers: enforceLinks(answers, config) };
     }
     case "setTimeline":
-      return { ...s, timeline: a.timeline, overrides: {}, droppedRoles: [] };
+      return { ...s, timeline: a.timeline, overrides: {}, droppedLineIds: [] };
     case "setLineRole":
     case "setLineCapability":
       if (!s.timeline) return s;
@@ -146,11 +169,20 @@ export function reducer(s: BidState, a: Action): BidState {
       return { ...s, pricingPlan: a.plan };
     case "setBilling":
       return { ...s, billing: a.billing };
+    case "setLineDropped":
     case "setRoleDropped": {
-      const droppedRoles = a.dropped ? [...new Set([...s.droppedRoles, a.role])] : s.droppedRoles.filter((r) => r !== a.role);
+      const ids =
+        a.type === "setLineDropped" ? [a.lineId] : (s.timeline?.lines ?? []).filter((l) => l.role === a.role).map((l) => l.id);
+      const droppedLineIds = a.dropped
+        ? [...new Set([...s.droppedLineIds, ...ids])]
+        : s.droppedLineIds.filter((id) => !ids.includes(id));
+      // A role with no line left in the agentic process keeps no gain override.
       const overrides = { ...s.overrides };
-      if (a.dropped) delete overrides[a.role];
-      return { ...s, droppedRoles, overrides };
+      for (const role of Object.keys(overrides) as Role[]) {
+        const roleLines = (s.timeline?.lines ?? []).filter((l) => l.role === role);
+        if (roleLines.length && roleLines.every((l) => droppedLineIds.includes(l.id))) delete overrides[role];
+      }
+      return { ...s, droppedLineIds, overrides };
     }
     case "setOverride": {
       const overrides = { ...s.overrides };

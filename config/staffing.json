@@ -1,6 +1,6 @@
 {
   "_comment": "Roles, how resource lines are mapped to them, and working-time constants. Edit and restart the app.",
-  "roles": [ "Delivery Manager", "RE", "QA", "UX-UI", "Architect", "Dev", "DevOps" ],
+  "roles": [ "Delivery Manager", "RE", "QA", "UX-UI", "Agentic SDLC Architect", "Agentic Full Stack Engineer", "DevOps" ],
   "roleMapping": [
     {
       "role": "DevOps",
@@ -8,12 +8,12 @@
       "wholeWords": [  ]
     },
     {
-      "role": "Architect",
+      "role": "Agentic SDLC Architect",
       "contains": [ "arch" ],
       "wholeWords": [  ]
     },
     {
-      "role": "Dev",
+      "role": "Agentic Full Stack Engineer",
       "contains": [ "dev", "engineer" ],
       "wholeWords": [  ]
     },

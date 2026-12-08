@@ -99,8 +99,8 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
   const totalPD = pds.reduce((a, b) => a + b, 0);
   const unmapped = t.lines.filter((l) => !l.role).length;
   const auto = t.lines.filter((l) => l.role && l.role === proposeRole(l.title, config.roleMapping)).length;
-  const dropped = state.droppedRoles;
-  const isDropped = (l: (typeof t.lines)[number]) => !!l.role && dropped.includes(l.role);
+  const dropped = state.droppedLineIds;
+  const isDropped = (l: (typeof t.lines)[number]) => dropped.includes(l.id);
   const missingCap = t.lines.filter((l) => !l.capability && !isDropped(l)).length;
   const native = t.lines.filter((l) => l.capability === "AI Native").length;
   const adaptive = t.lines.filter((l) => l.capability === "AI Adaptive").length;
@@ -108,7 +108,8 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
 
   const mix = config.roles.map((role) => {
     const idx = t.lines.map((l, i) => (l.role === role ? i : -1)).filter((i) => i >= 0);
-    return { role, pd: idx.reduce((a, i) => a + pds[i], 0), n: idx.length };
+    const off = idx.filter((i) => isDropped(t.lines[i])).length;
+    return { role, pd: idx.reduce((a, i) => a + pds[i], 0), n: idx.length, off };
   });
   const mixMax = Math.max(1, ...mix.map((m) => m.pd));
 
@@ -169,20 +170,22 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
             <h2 id="mix-h">Role mix</h2>
             <span className="side-text">Baseline PD · lines</span>
           </div>
-          <p className="side-text mix-help">Untick a role to drop it from the agentic process: its lines get no AI effort, seats or token cost.</p>
+          <p className="side-text mix-help">Untick a role to drop all its lines at once; tick it to bring them all back. Drop single lines in the table.</p>
           {mix.map((m) => (
-            <div className={`mix-row ${dropped.includes(m.role) ? "dropped" : ""}`} key={m.role}>
+            <div className={`mix-row ${m.n > 0 && m.off === m.n ? "dropped" : ""}`} key={m.role}>
               <label className="re-role mix-role">
                 <input
                   type="checkbox"
-                  checked={!dropped.includes(m.role)}
+                  checked={m.off < m.n}
+                  ref={(el) => { if (el) el.indeterminate = m.off > 0 && m.off < m.n; }}
+                  disabled={m.n === 0}
                   onChange={(e) => dispatch({ type: "setRoleDropped", role: m.role, dropped: !e.target.checked })}
-                  aria-label={`Include ${m.role} in the agentic process`}
+                  aria-label={`Include every ${m.role} line in the agentic process`}
                 />
                 {m.role}
               </label>
               <span className="re-track"><span style={{ width: `${(m.pd / mixMax) * 100}%`, background: "var(--bar-base)" }} /></span>
-              <span className="mix-val">{int.format(m.pd)} · {m.n}</span>
+              <span className="mix-val">{int.format(m.pd)} · {m.off ? `${m.n - m.off} of ${m.n}` : m.n}</span>
             </div>
           ))}
         </section>
@@ -194,7 +197,7 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
             <h2 id="lines-h">Resource lines</h2>
             <p>
               A line with more than 1 FTE shares one capability. If the people on a line differ, split it in Excel and upload again.
-              Drop a role to leave it out of the agentic process: it gets no AI effort, seats or token cost.
+              Drop a line to leave it out of the agentic process: it gets no AI effort, seats or token cost.
             </p>
           </div>
           <div className="bulk">
@@ -213,7 +216,7 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
                 <th>Person capability</th>
                 <th className="num">Weeks</th>
                 <th className="num">Baseline PD</th>
-                <th><span className="sr-only">Drop role</span></th>
+                <th><span className="sr-only">Drop line</span></th>
               </tr>
             </thead>
             <tbody>
@@ -224,7 +227,10 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
                 return (
                   <tr key={l.id} className={isDropped(l) ? "dropped" : !l.capability || !l.role ? "needs" : ""}>
                     <td>
-                      <span className="line-title">{l.title}</span>
+                      <span className="line-title">
+                        {l.title}
+                        {isDropped(l) && <span className="tag-dropped">Dropped</span>}
+                      </span>
                       <span className="line-sub">{[l.techDomain, l.name, `row ${l.row}`].filter(Boolean).join(" · ")}</span>
                     </td>
                     <td>
@@ -240,7 +246,6 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
                       <span className="line-sub">
                         {!l.role ? "No match in the title: choose a role" : l.role === proposed ? "Auto-mapped from title" : "Set by you"}
                       </span>
-                      {isDropped(l) && <span className="badge dropped">Dropped from the agentic process</span>}
                     </td>
                     <td>
                       <div className={`seg ${!l.capability ? "open" : ""}`} role="radiogroup" aria-label={`Person capability for ${label}`}>
@@ -261,20 +266,19 @@ export function TimelineStep({ state, dispatch }: { state: BidState; dispatch: D
                     <td className="num">{activeWeeks}</td>
                     <td className="num strong">{fmtPD(pds[i])}</td>
                     <td>
-                      {l.role && (() => {
-                        const n = t.lines.filter((x) => x.role === l.role).length;
-                        const tip = n > 1 ? `Drops all ${n} ${l.role} lines` : `Drops the ${l.role} line`;
-                        return (
-                          <button
-                            className={`btn tiny ${isDropped(l) ? "" : "drop"}`}
-                            title={isDropped(l) ? `Bring ${l.role} back into the agentic process` : tip}
-                            aria-label={isDropped(l) ? `Restore the ${l.role} role` : `Drop the ${l.role} role (${n} line${n > 1 ? "s" : ""})`}
-                            onClick={() => dispatch({ type: "setRoleDropped", role: l.role!, dropped: !isDropped(l) })}
-                          >
-                            {isDropped(l) ? "Restore" : "Drop role"}
-                          </button>
-                        );
-                      })()}
+                      <button
+                        className={`line-action ${isDropped(l) ? "restore" : "drop"}`}
+                        title={isDropped(l) ? "Bring this line back into the agentic process" : "Leave this line out of the agentic process: no AI effort, seats or token cost"}
+                        aria-label={isDropped(l) ? `Restore line ${l.title}` : `Drop line ${l.title}`}
+                        onClick={() => dispatch({ type: "setLineDropped", lineId: l.id, dropped: !isDropped(l) })}
+                      >
+                        {isDropped(l) ? (
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /></svg>
+                        ) : (
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M8 12h8" /></svg>
+                        )}
+                        {isDropped(l) ? "Restore line" : "Drop line"}
+                      </button>
                     </td>
                   </tr>
                 );

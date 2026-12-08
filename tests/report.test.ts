@@ -56,7 +56,7 @@ describe("Excel report", () => {
     const input = {
       bidName: "Acme Portal", clientName: "Acme", context: "x".repeat(70_000), rfpFileNames: ["rfp.pdf"],
       timeline, allowedModelIds: ["claude-opus-5"], allowedHarnessIds: ["aifactory-claude-code"], answers,
-      overrides: { QA: 3 }, droppedRoles: ["UX-UI" as const], billing: "annual" as const, pricingPlan: "team" as const,
+      overrides: { QA: 3 }, droppedLineIds: [timeline.lines[0].id], billing: "annual" as const, pricingPlan: "team" as const,
     };
     const buf = await buildReport(input, config, modelCatalog, new Date("2026-11-16T10:00:00Z"));
     const { bid, savedAt } = await readSavedBid(buf);

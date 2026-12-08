@@ -96,7 +96,7 @@ describe("question effect", () => {
       if (r.weight === 0) expect(r.gains[3]).toBeCloseTo(r.gains[0]);
       else for (let i = 1; i < 4; i++) expect(r.gains[i]).toBeLessThan(r.gains[i - 1]);
     }
-    const dev = rows.find((r) => r.role === "Dev")!;
-    expect(dev.gains[0]).toBeCloseTo(config.gainRanges.Dev.maxGain); // everything else unanswered = simplest
+    const dev = rows.find((r) => r.role === "Agentic Full Stack Engineer")!;
+    expect(dev.gains[0]).toBeCloseTo(config.gainRanges["Agentic Full Stack Engineer"].maxGain); // everything else unanswered = simplest
   });
 });

@@ -27,7 +27,7 @@ export function ExportButton({ state, result }: { state: BidState; result: CalcR
           allowedHarnessIds: state.allowedHarnessIds,
           answers: state.answers,
           overrides: state.overrides,
-          droppedRoles: state.droppedRoles,
+          droppedLineIds: state.droppedLineIds,
           billing: state.billing,
           pricingPlan: state.pricingPlan,
         }),

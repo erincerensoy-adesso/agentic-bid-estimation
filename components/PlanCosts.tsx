@@ -22,6 +22,7 @@ const PLAN_NAME: Record<PricingPlan, string> = {
 
 /** Safety range around the fixed Team and Individual figures, in percent. */
 const marginPct = Math.round(cfg.tokenCostMargin.share * 100);
+const entPct = Math.round(cfg.enterpriseTokenMargin.share * 100);
 
 const PLAN_BASIS: Record<PricingPlan, string> = {
   enterprise: "Seat fee + token usage",
@@ -69,7 +70,7 @@ export function PlanCards({ result, plan, billing, dispatch }: {
                   <span className="plan-cost">
                     {fmtUSD(c.min)} <span>to {fmtUSD(c.max)}</span>
                   </span>
-                  <span className="plan-band">Token rates by role and skill · <strong className="est">Estimate {fmtUSD(c.estimate)}</strong></span>
+                  <span className="plan-band">Token usage ±{entPct}% · <strong className="est">Estimate {fmtUSD(c.estimate)}</strong></span>
                 </>
               ) : (
                 <>
@@ -96,7 +97,7 @@ export function PlanCards({ result, plan, billing, dispatch }: {
                     <th className="num">Token rate per person-month</th>
                     <th className="num">Token rate per person-month with multiplier</th>
                     <th className="num" title="The line's effort saving with AI: 1 − AI PD ÷ baseline PD. Token usage is reduced by the same share.">AI saving</th>
-                    <th className="num" title="Seat person-months × token rate per person-month with multiplier × (1 − AI saving)">Token usage</th>
+                    <th className="num" title={`Seat person-months × token rate per person-month with multiplier × (1 − AI saving), ±${entPct}%`}>Token usage</th>
                   </>
                 )}
                 <th className="num">Total</th>
@@ -115,9 +116,9 @@ export function PlanCards({ result, plan, billing, dispatch }: {
                   {plan === "enterprise" && (
                     <>
                       <td><span className={`cap-chip ${r.capability === "AI Native" ? "native" : "adaptive"}`}>{r.capability}</span></td>
-                      <td className="num">{span(r.tokenRateMin, r.tokenRateMax)}</td>
+                      <td className="num">{fmtUSD(r.tokenRate)}</td>
                       <td className="num">
-                        {span(r.tokenRateMin * r.multiplier, r.tokenRateMax * r.multiplier)}
+                        {fmtUSD(r.tokenRate * r.multiplier)}
                         <span className="line-sub">×{r.multiplier} {r.capability}</span>
                       </td>
                       <td className="num">{Math.round(r.aiSaving * 100)}%</td>

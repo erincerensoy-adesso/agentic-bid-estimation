@@ -1,35 +1,14 @@
 {
-  "_comment": "AI cost: Enterprise token rate per role (USD per seat person-month, min-max), multiplied by the person capability of the line; the safety range shown for the fixed-price plans; and Claude plan prices. dayRates are reserved for a later release.",
+  "_comment": "AI cost: Enterprise token rate per role (USD per seat person-month), multiplied by the person capability of the line; the ranges shown around the Enterprise token usage and the fixed-price plans; and Claude plan prices. dayRates are reserved for a later release.",
   "tokenRates": {
-    "_comment": "USD of tokens one person in this role uses per month (per seat person-month). PLACEHOLDERS: these values were set per AI FTE-month and must be recalibrated for seat person-months.",
-    "Architect": {
-      "min": 1500,
-      "max": 2500
-    },
-    "Dev": {
-      "min": 1000,
-      "max": 1500
-    },
-    "QA": {
-      "min": 1000,
-      "max": 1500
-    },
-    "RE": {
-      "min": 1000,
-      "max": 1500
-    },
-    "UX-UI": {
-      "min": 700,
-      "max": 1200
-    },
-    "DevOps": {
-      "min": 500,
-      "max": 1000
-    },
-    "Delivery Manager": {
-      "min": 250,
-      "max": 500
-    }
+    "_comment": "USD of tokens one person in this role uses per month (per seat person-month): the estimate. Each value is the midpoint of the earlier min-max range. PLACEHOLDERS: recalibrate once real token spend is known.",
+    "Agentic SDLC Architect": 2000,
+    "Agentic Full Stack Engineer": 1250,
+    "QA": 1250,
+    "RE": 1250,
+    "UX-UI": 950,
+    "DevOps": 750,
+    "Delivery Manager": 375
   },
   "capabilityTokenMultiplier": {
     "_comment": "Token cost = seat person-months × role token rate × this multiplier for the line's person capability.",
@@ -37,8 +16,12 @@
     "AI Adaptive": 1.25
   },
   "tokenCostMargin": {
-    "_comment": "Safety range shown around the fixed Team and Individual figures (0.2 = ±20%). Enterprise's range comes from the token rates instead.",
+    "_comment": "Safety range shown around the fixed Team and Individual figures (0.2 = ±20%).",
     "share": 0.2
+  },
+  "enterpriseTokenMargin": {
+    "_comment": "Range shown around the Enterprise token usage estimate (0.3 = ±30%). Seats are a fixed price and get no range.",
+    "share": 0.3
   },
   "pricing": {
     "_comment": "Claude plan prices in USD, from claude.com/pricing (Individual plans checked 6 December 2026: Free, Pro, Max, Ultra; 'Price and plans are subject to change'). Seats are counted per staffing line: in each billing month of weeksPerMonth weeks, a line needs its highest weekly AI FTE rounded up to whole people. defaultBilling (monthly or annual) is the starting value of the Annual billing checkbox; it applies to Team and Individual.",
@@ -70,9 +53,9 @@
         "Delivery Manager": "standard",
         "UX-UI": "standard",
         "RE": "premium",
-        "Architect": "premium",
+        "Agentic SDLC Architect": "premium",
         "QA": "premium",
-        "Dev": "premium",
+        "Agentic Full Stack Engineer": "premium",
         "DevOps": "premium"
       },
       "note": "Delivery Manager and UX-UI on Standard seats, every other role on Premium. Seats have weekly usage limits; heavy agentic use can hit them."
@@ -102,16 +85,16 @@
         "UX-UI": "max",
         "QA": "max",
         "DevOps": "max",
-        "Architect": "ultra",
-        "Dev": "ultra"
+        "Agentic SDLC Architect": "ultra",
+        "Agentic Full Stack Engineer": "ultra"
       },
       "note": "Each role gets the plan in planByRole: Delivery Manager on Pro, Architect and Dev on Ultra (10x Pro usage every week, no 5-hour limit), the other roles on Max (5x Pro usage). Pro is USD 17 a month billed annually, USD 20 monthly; Max and Ultra are monthly prices. Individual plans are bought per person."
     }
   },
   "dayRates": {
     "_comment": "Reserved for a later release (human cost). Not used by the MVP calculation.",
-    "Architect": null,
-    "Dev": null,
+    "Agentic SDLC Architect": null,
+    "Agentic Full Stack Engineer": null,
     "QA": null,
     "RE": null,
     "UX-UI": null,

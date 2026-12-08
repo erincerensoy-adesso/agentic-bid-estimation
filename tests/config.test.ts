@@ -6,7 +6,7 @@ describe("config files", () => {
     for (const key of [
       "roles", "roleMapping", "followsProject", "pdPerMonth", "aiWeekWorkingDays", "defaultWorkingDaysPerWeek",
       "survey", "surveyGroups", "surveyScaleLabels", "levelScores", "surveyLinks", "weights",
-      "gainRanges", "personFactors", "slider", "modelTierFactors", "harnesses", "tokenRates", "capabilityTokenMultiplier", "tokenCostMargin", "pricing",
+      "gainRanges", "personFactors", "slider", "modelTierFactors", "harnesses", "tokenRates", "capabilityTokenMultiplier", "tokenCostMargin", "enterpriseTokenMargin", "pricing",
     ]) expect(config, key).toHaveProperty(key);
   });
 
@@ -24,7 +24,7 @@ describe("config files", () => {
   it("has a gain range, token rate and weight for every role", () => {
     for (const role of config.roles) {
       expect(config.gainRanges[role]).toBeDefined();
-      expect(config.tokenRates[role].min, role).toBeLessThan(config.tokenRates[role].max);
+      expect(config.tokenRates[role], role).toBeGreaterThan(0);
       expect(config.pricing.individual.plans[config.pricing.individual.planByRole[role]], role).toBeDefined();
       for (const q of config.survey) expect(config.weights[q.id][role]).toBeTypeOf("number");
     }

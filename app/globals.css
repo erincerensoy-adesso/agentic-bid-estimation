@@ -191,6 +191,14 @@ td.notes { white-space: normal; min-width: 260px; max-width: 420px; color: var(-
 .kpi-unit { font-size: 1rem; color: var(--ink-2); }
 .kpi-sub { font-size: 0.875rem; color: var(--ink-2); }
 .kpi-sub strong { color: var(--ink); }
+.kpi-plans { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.375rem; font-variant-numeric: tabular-nums; }
+.kpi-plans { gap: 0.5rem; }
+.kpi.kpi-cost-card { flex: 1.6 1 380px; }
+.kpi-plans li { display: grid; grid-template-columns: 5.25rem 5.75rem auto; justify-content: start; column-gap: 0.75rem; align-items: baseline; font-size: 0.9rem; color: var(--ink-2); }
+.kpi-plan { font-weight: 600; color: var(--ink); }
+.kpi-est { font-weight: 700; color: var(--ink); white-space: nowrap; text-align: right; }
+.kpi-range { white-space: nowrap; font-size: 0.82rem; }
+
 
 .insight { display: flex; gap: 0.75rem; align-items: flex-start; background: var(--brand-tint); color: var(--brand-dark); border-radius: var(--radius); padding: 1rem 1.25rem; margin-bottom: 1.5rem; }
 .insight svg { flex: none; margin-top: 1px; }
@@ -203,7 +211,7 @@ td.notes { white-space: normal; min-width: 260px; max-width: 420px; color: var(-
 .split .inputs h2 { margin: 0; }
 
 .effort-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.9rem; }
-.effort-bars li { display: grid; grid-template-columns: 140px minmax(0, 1fr) 64px; gap: 0.75rem; align-items: center; }
+.effort-bars li { display: grid; grid-template-columns: 190px minmax(0, 1fr) 64px; gap: 0.75rem; align-items: center; }
 .eb-role { font-size: 0.875rem; font-weight: 500; }
 .eb-bars { display: flex; flex-direction: column; gap: 3px; }
 .eb-row { display: flex; align-items: center; gap: 0.5rem; }
@@ -262,7 +270,7 @@ td.notes { white-space: normal; min-width: 260px; max-width: 420px; color: var(-
 @media (max-width: 640px) {
   .content, .topbar-inner { padding-left: 1rem; padding-right: 1rem; }
   .stepper { padding: 0 1rem; }
-  .effort-bars li { grid-template-columns: 96px minmax(0, 1fr) 52px; }
+  .effort-bars li { grid-template-columns: 120px minmax(0, 1fr) 52px; }
   .kpi-value { font-size: 1.875rem; }
 }
 
@@ -356,7 +364,7 @@ td.notes { white-space: normal; min-width: 260px; max-width: 420px; color: var(-
 .role-effect { display: grid; grid-template-columns: 112px minmax(0, 1fr) 52px; gap: 0.625rem; align-items: center; }
 .role-effect.head { font-size: 0.75rem; color: var(--muted); }
 .role-effect.head span:last-child { text-align: right; }
-.re-role { font-size: 0.8rem; font-weight: 500; }
+.re-role { font-size: 0.8rem; font-weight: 500; line-height: 1.25; }
 .re-bar { display: flex; align-items: center; gap: 0.375rem; }
 .re-track { flex: 1; height: 8px; background: var(--line-soft); border-radius: 4px; overflow: hidden; }
 .re-track span { display: block; height: 8px; border-radius: 4px; background: var(--ink-2); }
@@ -387,7 +395,7 @@ label.btn { display: inline-flex; align-items: center; gap: 0.5rem; cursor: poin
 .check-item.warn .check-icon { background: var(--warn-bg); color: var(--warn-ink); }
 .check-item.warn { color: var(--warn-ink); }
 .checks-foot { margin-top: auto; }
-.mix-row { display: grid; grid-template-columns: 136px minmax(0, 1fr) 64px; gap: 0.625rem; align-items: center; }
+.mix-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) 64px; gap: 0.625rem; align-items: center; }
 .mix-val { font-size: 0.75rem; color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
 .bulk { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .staff-table { min-width: 1080px; }
@@ -467,7 +475,7 @@ label.btn { display: inline-flex; align-items: center; gap: 0.5rem; cursor: poin
 .model-table tr.selected td { background: #f3f8fd; }
 .model-table th { position: static; }
 
-/* Initials */
+/* Bid Context & RFP */
 .initials { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: stretch; margin-bottom: 1.5rem; }
 .initials .panel { margin-bottom: 0; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
 .initials .panel-title { margin-bottom: 0; }
@@ -568,9 +576,15 @@ input.sr-only:focus-visible + .dropzone { outline: 2px solid var(--brand); outli
 .mix-role input { margin: 0; }
 .mix-row.dropped .mix-role, .mix-row.dropped .mix-val { color: var(--muted); text-decoration: line-through; }
 .mix-row.dropped .re-track span { opacity: 0.35; }
-.staff-table tr.dropped td { color: var(--muted); }
-.staff-table tr.dropped .seg { opacity: 0.5; }
-.badge.dropped { display: inline-block; margin-top: 0.375rem; background: var(--warn-bg); color: var(--warn-ink); }
+.staff-table tr.dropped td { background: var(--track); color: var(--muted); }
+.staff-table tr.dropped .line-title { color: var(--muted); }
+.staff-table tr.dropped select, .staff-table tr.dropped .seg { opacity: 0.45; }
+.tag-dropped { display: inline-block; margin-left: 0.5rem; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--track-base); color: var(--ink-2); font-size: 0.7rem; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; vertical-align: 0.1em; }
+.line-action { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 40px; padding: 0.45rem 0.8rem; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font: inherit; font-size: 0.85rem; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.line-action.drop:hover { border-color: #e9b8b8; background: var(--err-bg); color: var(--err-ink); }
+.line-action.restore { border-color: var(--brand); color: var(--brand); font-weight: 600; }
+.line-action.restore:hover { background: var(--brand-tint); }
+.line-action:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .plan-band { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* Results: two parts, human effort and token costs */
@@ -583,4 +597,3 @@ input.sr-only:focus-visible + .dropzone { outline: 2px solid var(--brand); outli
 .cap-chip.native { background: var(--ok-bg); color: var(--ok); }
 .cap-chip.adaptive { background: var(--warn-bg); color: var(--warn-ink); }
 .est { font-weight: 700; color: var(--ink); }
-.btn.tiny.drop { color: var(--err-ink); border-color: #e9b8b8; }

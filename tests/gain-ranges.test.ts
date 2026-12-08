@@ -31,14 +31,14 @@ describe("per-role gain ranges (config)", () => {
   it("keeps people-facing roles low and Dev highest for a typical bid", () => {
     // Complexity scores from an operator's bid (NBF Mobile App), full enablement.
     const C: Record<Role, number> = {
-      "Delivery Manager": 0.646, RE: 0.667, QA: 0.615, "UX-UI": 0.778, Architect: 0.6, Dev: 0.605, DevOps: 0.583,
+      "Delivery Manager": 0.646, RE: 0.667, QA: 0.615, "UX-UI": 0.778, "Agentic SDLC Architect": 0.6, "Agentic Full Stack Engineer": 0.605, DevOps: 0.583,
     };
     const g = Object.fromEntries(config.roles.map((r) => [r, gainPotential(C[r], r, config)])) as Record<Role, number>;
     expect(g["Delivery Manager"]).toBeGreaterThanOrEqual(1.2);
     expect(g["Delivery Manager"]).toBeLessThanOrEqual(1.5);
     expect(g.RE).toBeGreaterThan(g["Delivery Manager"]);
     expect(g.RE).toBeLessThan(2.5);
-    for (const r of config.roles) if (r !== "Dev") expect(g.Dev).toBeGreaterThan(g[r]);
+    for (const r of config.roles) if (r !== "Agentic Full Stack Engineer") expect(g["Agentic Full Stack Engineer"]).toBeGreaterThan(g[r]);
   });
 
   it("holds every role at its own floor when no capable model is allowed", () => {
@@ -56,6 +56,6 @@ describe("per-role gain ranges (config)", () => {
     // The Delivery Manager follows the project length: staffed as in the baseline for the whole (unchanged) plan.
     expect(res.roles.find((r) => r.role === "Delivery Manager")!.followsProject).toBe(true);
     // Every answer at Moderate scores halfway (levelScores in config/survey.json).
-    expect(complexityScore("Dev", answers, config)).toBeCloseTo(0.5, 12);
+    expect(complexityScore("Agentic Full Stack Engineer", answers, config)).toBeCloseTo(0.5, 12);
   });
 });

@@ -8,7 +8,7 @@ import type { Action, BidState } from "@/lib/state";
 import { ExportButton } from "../ExportButton";
 import { PlanComparison } from "../PlanComparison";
 import { PLAN_SHORT, PlanCards } from "../PlanCosts";
-import { safetyRange } from "@/lib/pricing";
+import { PLANS, safetyRange } from "@/lib/pricing";
 
 const int = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
@@ -39,9 +39,6 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
   const native = lines.filter((l) => l.capability === "AI Native").length;
   const adaptive = lines.filter((l) => l.capability === "AI Adaptive").length;
   const answered = config.survey.filter((q) => state.answers[q.id]?.level != null).length;
-  const gains = result.roles.map((r) => r.appliedGain);
-  const minRole = result.roles.find((r) => r.appliedGain === Math.min(...gains))!;
-  const maxRole = result.roles.find((r) => r.appliedGain === Math.max(...gains))!;
   const weeksSaved = t.baselineWeeks - t.aiWeeks;
 
   // What limits the AI duration, and what the next bottleneck would allow.
@@ -68,33 +65,28 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
       {result.blockingWarning && <div className="notice error">{result.blockingWarning}</div>}
 
       <div className="kpis" aria-label="Headline figures">
-        <Kpi label="Effort" before={int.format(totals.baselinePD)} after={int.format(totals.adjustedPD)} unit="PD">
-          <strong>−{int.format(totals.pdSaved)} PD</strong> · {pct(totals.pdSaved, totals.baselinePD)}% less effort
+        <Kpi label="Effort" before={int.format(totals.fullBaselinePD)} after={int.format(totals.adjustedPD)} unit="PD">
+          <strong>−{int.format(totals.fullPdSaved)} PD</strong> · {pct(totals.fullPdSaved, totals.fullBaselinePD)}% less effort
         </Kpi>
         <Kpi label="Duration" before={String(t.baselineWeeks)} after={String(t.aiWeeks)} unit="weeks">
           <strong>−{weeksSaved} weeks</strong> · {pct(weeksSaved, t.baselineWeeks)}% shorter
         </Kpi>
-        <Kpi label="Overall gain" after={fmtGain(totals.overallGain)} accent>
-          Range by role: {fmtGain(minRole.appliedGain)} ({minRole.role}) to {fmtGain(maxRole.appliedGain)} ({maxRole.role})
-        </Kpi>
-        <div className="kpi">
-          <div className="kpi-label">AI cost · {PLAN_SHORT[state.pricingPlan]}</div>
-          <div className="kpi-figure">
-            {plan.plan === "enterprise" ? (
-              <>
-                <span className="kpi-cost">{fmtUSD(plan.min)}</span>
-                <span className="kpi-before">to {fmtUSD(plan.max)}</span>
-              </>
-            ) : (
-              <>
-                <span className="kpi-cost">{fmtUSD(plan.estimate)}</span>
-                <span className="kpi-before">
-                  ±{Math.round(config.tokenCostMargin.share * 100)}%: {fmtUSD(safetyRange(plan, config).min)} – {fmtUSD(safetyRange(plan, config).max)}
-                </span>
-              </>
-            )}
-          </div>
-          <div className="kpi-sub">{plan.people} people · {plan.seatMonths} seat person-months</div>
+        <Kpi label="Overall gain" after={fmtGain(totals.fullGain)} accent />
+        <div className="kpi kpi-cost-card">
+          <div className="kpi-label">AI cost</div>
+          <ul className="kpi-plans">
+            {PLANS.map((p) => {
+              const c = result.costs![p];
+              const r = safetyRange(c, config);
+              return (
+                <li key={p}>
+                  <span className="kpi-plan">{PLAN_SHORT[p]}</span>
+                  <span className="kpi-est">{int.format(Math.round(c.estimate))} USD</span>
+                  <span className="kpi-range">Between {int.format(Math.round(r.min))} – {int.format(Math.round(r.max))}</span>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       </div>
 
@@ -178,11 +170,15 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
         </div>
       </section>
 
-      {state.droppedRoles.length > 0 && (
+      {state.droppedLineIds.length > 0 && (
         <p className="notice warn">
-          Dropped from the agentic process: <strong>{state.droppedRoles.join(", ")}</strong>. Their{" "}
-          {int.format(totals.droppedPD)} baseline PD are left out of the effort comparison, the AI timeline and the AI cost.
-          Change it in Staffing &amp; Skills.
+          Dropped from the agentic process:{" "}
+          <strong>
+            {state.timeline!.lines.filter((l) => state.droppedLineIds.includes(l.id)).map((l) => (l.role ? `${l.title} (${l.role})` : l.title)).join(", ")}
+          </strong>
+          . Their{" "}
+          {int.format(totals.droppedPD)} baseline PD are no longer needed: the headline effort counts them as saved, and the
+          role table, AI timeline and AI cost leave them out. Change it in Staffing &amp; Skills.
         </p>
       )}
 
@@ -292,7 +288,7 @@ function costText(c: { seatMin: number; usage: number; min: number; max: number 
 }
 
 function Kpi({ label, before, after, unit, accent, children }: {
-  label: string; before?: string; after: string; unit?: string; accent?: boolean; children: React.ReactNode;
+  label: string; before?: string; after: string; unit?: string; accent?: boolean; children?: React.ReactNode;
 }) {
   return (
     <div className="kpi">
@@ -302,7 +298,7 @@ function Kpi({ label, before, after, unit, accent, children }: {
         <span className={`kpi-value ${accent ? "accent" : ""}`}>{after}</span>
         {unit && <span className="kpi-unit">{unit}</span>}
       </div>
-      <div className="kpi-sub">{children}</div>
+      {children && <div className="kpi-sub">{children}</div>}
     </div>
   );
 }

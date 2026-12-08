@@ -1,4 +1,4 @@
-export type Role = "Delivery Manager" | "RE" | "QA" | "UX-UI" | "Architect" | "Dev" | "DevOps";
+export type Role = "Delivery Manager" | "RE" | "QA" | "UX-UI" | "Agentic SDLC Architect" | "Agentic Full Stack Engineer" | "DevOps";
 export type Capability = "AI Native" | "AI Adaptive";
 export type ModelTier = "AI Native" | "AI Assisted" | "Not Recommended" | "Unproven";
 export type QuestionId = `Q${number}`;
@@ -134,11 +134,14 @@ export interface EstimationConfig {
   harnesses: HarnessEntry[];
   personFactors: Record<Capability, number>;
   /** Enterprise token cost per seat person-month: a min-max range per role. */
-  tokenRates: Record<Role, { min: number; max: number }>;
+  /** Enterprise token rate per role, USD per seat person-month. */
+  tokenRates: Record<Role, number>;
   /** Multiplies the token rate by the person capability of the line (AI Native 1, AI Adaptive 1.25). */
   capabilityTokenMultiplier: Record<Capability, number>;
   /** Safety range shown around the fixed Team and Individual figures. */
   tokenCostMargin: { share: number };
+  /** Range around the Enterprise token usage estimate (0.3 = ±30%). */
+  enterpriseTokenMargin: { share: number };
   pricing: PricingConfig;
   roleMapping: RoleMappingRule[];
   /** Level-of-effort lines that follow the project length instead of setting it. */
@@ -161,8 +164,8 @@ export interface CalcInput {
   answers: Partial<Record<QuestionId, SurveyAnswer>>;
   /** Manual gain per role (slider). Absent = use computed gain. */
   overrides: Partial<Record<Role, number>>;
-  /** Roles the operator left out of the agentic process: their lines get no AI effort, seats or tokens. */
-  droppedRoles?: Role[];
+  /** Lines the operator left out of the agentic process (by line id): no AI effort, seats or tokens. */
+  droppedLineIds?: string[];
   /** Annual or monthly prices for Team and Individual (all roles). Absent = pricing.defaultBilling. */
   billing?: Billing;
 }

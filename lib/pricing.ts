@@ -27,9 +27,8 @@ export interface PlanRoleCost {
   /** Looked-up price per seat person-month (min and max are equal; kept for the report's columns). */
   priceMin: number;
   priceMax: number;
-  /** The role's token rate range (USD per seat person-month) and the line's capability multiplier. */
-  tokenRateMin: number;
-  tokenRateMax: number;
+  /** The role's token rate (USD per seat person-month) and the line's capability multiplier. */
+  tokenRate: number;
   capability: Capability;
   multiplier: number;
   /** The line's human effort saving (1 − AI PD ÷ baseline PD); token usage is reduced by the same share. */
@@ -118,9 +117,10 @@ export function computePlanCosts(
       let priceMin = 0, priceMax = 0, usage = 0, usageMin = 0, usageMax = 0, detail = "";
       if (plan === "enterprise") {
         priceMin = priceMax = p.enterprise.seatPerMonth;
-        usageMin = seatMonths * rate.min * multiplier * (1 - aiSaving);
-        usageMax = seatMonths * rate.max * multiplier * (1 - aiSaving);
-        usage = (usageMin + usageMax) / 2;
+        // The estimate, and the configured range around it (enterpriseTokenMargin).
+        usage = seatMonths * rate * multiplier * (1 - aiSaving);
+        usageMin = usage * (1 - cfg.enterpriseTokenMargin.share);
+        usageMax = usage * (1 + cfg.enterpriseTokenMargin.share);
         detail = "Enterprise seat + token usage";
       } else if (plan === "team") {
         const type = p.team.seatTypes[p.team.seatTypeByRole[r.role]];
@@ -135,7 +135,7 @@ export function computePlanCosts(
       const seatMax = seatMonths * priceMax;
       return {
         lineId: l.line.id, title: l.line.title, role: r.role, people, seatMonths, monthlyPeople, priceMin, priceMax,
-        tokenRateMin: rate.min, tokenRateMax: rate.max, capability: l.capability, multiplier, aiSaving,
+        tokenRate: rate, capability: l.capability, multiplier, aiSaving,
         seatMin, seatMax, usage, usageMin, usageMax, min: seatMin + usageMin, max: seatMax + usageMax, detail,
       };
     });
@@ -173,8 +173,8 @@ export function computePlanCosts(
 }
 
 /**
- * The range shown for a plan. Enterprise: seats plus the token cost range from the rates. Team and Individual:
- * the fixed seat price ∓ the safety margin.
+ * The range shown for a plan. Enterprise: seats plus the token usage ∓ enterpriseTokenMargin. Team and Individual:
+ * the fixed seat price ∓ tokenCostMargin.
  */
 export function safetyRange(c: PlanCost, cfg: EstimationConfig): { min: number; max: number } {
   if (c.plan === "enterprise") return { min: c.min, max: c.max };

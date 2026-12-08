@@ -246,9 +246,9 @@ export function SurveyStep({ state, dispatch, rfpFiles }: { state: BidState; dis
                 ))}
               </ul>
             ) : (
-              <p className="side-text">No RFP uploaded. Upload one under Initials to get suggested answers.</p>
+              <p className="side-text">No RFP uploaded. Upload one under Bid Context &amp; RFP to get suggested answers.</p>
             )}
-            {state.context.trim() && <p className="side-text small">Context from Initials is used too ({state.context.trim().length.toLocaleString("en-US")} characters).</p>}
+            {state.context.trim() && <p className="side-text small">The bid context is used too ({state.context.trim().length.toLocaleString("en-US")} characters).</p>}
             <dl className="prefill-counts">
               <div className="c-llm"><dt>Suggested</dt><dd>{counts.llm}</dd></div>
               <div className="c-over"><dt>Overridden</dt><dd>{counts.overridden}</dd></div>
@@ -262,7 +262,7 @@ export function SurveyStep({ state, dispatch, rfpFiles }: { state: BidState; dis
               Re-run pre-fill
             </button>
             {!canRerun && state.rfpFileNames.length > 0 && state.prefill.state !== "running" && (
-              <p className="side-text small">After a page reload, upload the RFP again under Initials to re-run it.</p>
+              <p className="side-text small">After a page reload, upload the RFP again under Bid Context &amp; RFP to re-run it.</p>
             )}
           </section>
 

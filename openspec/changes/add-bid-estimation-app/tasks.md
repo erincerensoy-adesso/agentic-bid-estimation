@@ -8,6 +8,10 @@
 - [x] 1.7 Unit tests: worked example, boundary checks, overrides, parser, report
 - [x] 1.8 README with stack and reason
 - [x] 1.12 AI cost by Claude plan (Enterprise, Team, Individual)
+- [x] 1.34 One token rate per role; Enterprise token usage range ±30% (enterpriseTokenMargin, configurable)
+- [x] 1.33 Headline effort and gain against the whole baseline; AI cost card lists the three plans: estimate in USD and range
+- [x] 1.32 Roles renamed: Agentic SDLC Architect (was Architect), Agentic Full Stack Engineer (was Dev); saved bids are converted on load. Clearer Drop line / Restore line buttons
+- [x] 1.31 "Drop line" drops a single resource line; the Role mix drops or restores a whole role; DevOps max gain 4x
 - [x] 1.30 RFP and context accept XLSX files (visible sheets, row by row)
 - [x] 1.29 Report named <bid>-bid-estimation-report-<date>.xlsx; "Open report" restores a bid from its saved inputs
 - [x] 1.28 Survey level scores in config (Moderate = 0.5), AI Adaptive person factor 0.5; config files renamed to role-gains.json, model-harness-gains.json and claude-plan-comparison.json

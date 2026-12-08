@@ -70,7 +70,7 @@ export function BidStep({ state, dispatch, rfpFiles, onGoTo }: {
   return (
     <section>
       <div className="page-title survey-title">
-        <h1>Initials</h1>
+        <h1>Bid Context &amp; RFP</h1>
         <p>Name the bid, upload the RFP and add any context the RFP does not say. When both are ready, select Suggest answers to pre-fill the Domain Complexity questions.</p>
       </div>
 

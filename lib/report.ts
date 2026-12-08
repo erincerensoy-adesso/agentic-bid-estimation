@@ -9,7 +9,7 @@ import type { CalcInput, EstimationConfig, ModelEntry, PricingPlan, QuestionId }
 export interface ReportInput extends CalcInput {
   bidName: string;
   clientName: string;
-  /** Free-text bid context from Initials. */
+  /** Free-text bid context from Bid Context & RFP. */
   context?: string;
   /** Claude plan used for the headline AI cost; defaults to Enterprise. */
   pricingPlan?: PricingPlan;
@@ -58,6 +58,7 @@ export async function buildReport(
   const plan: PricingPlan = input.pricingPlan ?? "enterprise";
   const billing = input.billing ?? cfg.pricing.defaultBilling;
   const pct = Math.round(cfg.tokenCostMargin.share * 100);
+  const entPct = Math.round(cfg.enterpriseTokenMargin.share * 100);
   const wb = new ExcelJS.Workbook();
   wb.created = date;
 
@@ -69,10 +70,10 @@ export async function buildReport(
     ["Bid name", input.bidName],
     ["Client", input.clientName],
     ["Date", date.toISOString().slice(0, 10)],
-    ["Baseline PD", res.totals.baselinePD, PD],
+    ["Baseline PD", res.totals.fullBaselinePD, PD],
     ["AI-adjusted PD", res.totals.adjustedPD, PD],
-    ["PD saved", res.totals.pdSaved, PD],
-    ["Overall gain", res.totals.overallGain, GAIN],
+    ["PD saved", res.totals.fullPdSaved, PD],
+    ["Overall gain", res.totals.fullGain, GAIN],
     ["Baseline weeks", t.baselineWeeks],
     ["AI weeks", t.aiWeeks],
     ["AI duration set by", (() => { const l = res.lines.find((x) => x.line.id === t.slowestLineId); return l ? `${l.line.title} (${l.role}) at ${l.appliedGain.toFixed(2)}x` : ""; })()],
@@ -80,8 +81,8 @@ export async function buildReport(
     ["Claude plan", costs[plan].label],
     ["Billing (Team and Individual)", billing === "annual" ? "Annual" : "Monthly"],
     ["AI cost (USD)", costs[plan].estimate, USD],
-    [plan === "enterprise" ? "AI cost at the lowest token rates (USD)" : `AI cost −${pct}% (USD)`, safetyRange(costs[plan], cfg).min, USD],
-    [plan === "enterprise" ? "AI cost at the highest token rates (USD)" : `AI cost +${pct}% (USD)`, safetyRange(costs[plan], cfg).max, USD],
+    [plan === "enterprise" ? `AI cost, token usage −${entPct}% (USD)` : `AI cost −${pct}% (USD)`, safetyRange(costs[plan], cfg).min, USD],
+    [plan === "enterprise" ? `AI cost, token usage +${entPct}% (USD)` : `AI cost +${pct}% (USD)`, safetyRange(costs[plan], cfg).max, USD],
     ...PLANS.filter((p) => p !== plan).map(
       (p) => [`Alternative: ${costs[p].label} (USD)`, Math.round(costs[p].estimate).toLocaleString("en-US")] as [string, string],
     ),
@@ -101,8 +102,10 @@ export async function buildReport(
   const warnings = [...(res.blockingWarning ? [res.blockingWarning] : []), ...res.warnings];
   const overrides = res.roles.filter((r) => r.overridden).map((r) => r.role);
   if (overrides.length) warnings.push(`Manual gain override applied to: ${overrides.join(", ")}.`);
-  if (input.droppedRoles?.length) {
-    warnings.push(`Dropped from the agentic process: ${input.droppedRoles.join(", ")} (${Math.round(res.totals.droppedPD)} baseline PD left out of the effort, timeline and cost).`);
+  const droppedLines = (input.timeline?.lines ?? []).filter((l) => input.droppedLineIds?.includes(l.id));
+  if (droppedLines.length) {
+    const names = droppedLines.map((l) => (l.role ? `${l.title} (${l.role})` : l.title)).join(", ");
+    warnings.push(`Dropped from the agentic process: ${names} (${Math.round(res.totals.droppedPD)} baseline PD the AI plan no longer needs: counted as saved in the Summary, left out of the role comparison, timeline and cost).`);
   }
   sum.addRow(["Warnings"]).font = { bold: true };
   if (warnings.length === 0) sum.addRow(["None"]);
@@ -241,17 +244,20 @@ export async function buildReport(
   tc.addRow([]);
   tc.addRow(["Enterprise seat (USD per person-month)", cfg.pricing.enterprise.seatPerMonth]).getCell(2).numFmt = USD;
   tc.addRow([]);
-  tc.addRow(["Token usage (Enterprise): seat person-months × token rate × person capability multiplier × (1 − AI saving)"]).font = { bold: true };
-  headerRow(tc, ["Role · staffing line", "Person capability", "Seat person-months", "Rate min (USD/person-month)", "Rate max (USD/person-month)", "Multiplier", "AI saving", "Cost min (USD)", "Cost max (USD)", "Estimate (USD)"]);
+  tc.addRow([`Token usage (Enterprise): seat person-months × token rate × person capability multiplier × (1 − AI saving), ±${entPct}%`]).font = { bold: true };
+  const marginRow = tc.addRow(["Range around the estimate (±)", cfg.enterpriseTokenMargin.share]);
+  marginRow.getCell(2).numFmt = "0%";
+  const m = `$B$${marginRow.number}`;
+  headerRow(tc, ["Role · staffing line", "Person capability", "Seat person-months", "Rate (USD/person-month)", "Multiplier", "AI saving", "Estimate (USD)", "Low (USD)", "High (USD)"]);
   for (const r of costs.enterprise.rows) {
-    const row = tc.addRow([`${r.role} · ${r.title}`, r.capability, r.seatMonths, r.tokenRateMin, r.tokenRateMax, r.multiplier, r.aiSaving, null, null, null]);
+    const row = tc.addRow([`${r.role} · ${r.title}`, r.capability, r.seatMonths, r.tokenRate, r.multiplier, r.aiSaving, null, null, null]);
     const n = row.number;
-    row.getCell(8).value = { formula: `C${n}*D${n}*F${n}*(1-G${n})`, result: r.usageMin };
-    row.getCell(9).value = { formula: `C${n}*E${n}*F${n}*(1-G${n})`, result: r.usageMax };
-    row.getCell(10).value = { formula: `(H${n}+I${n})/2`, result: r.usage };
-    [4, 5, 8, 9, 10].forEach((c) => (row.getCell(c).numFmt = USD));
-    row.getCell(6).numFmt = "0.00";
-    row.getCell(7).numFmt = "0%";
+    row.getCell(7).value = { formula: `C${n}*D${n}*E${n}*(1-F${n})`, result: r.usage };
+    row.getCell(8).value = { formula: `G${n}*(1-${m})`, result: r.usageMin };
+    row.getCell(9).value = { formula: `G${n}*(1+${m})`, result: r.usageMax };
+    [4, 7, 8, 9].forEach((c) => (row.getCell(c).numFmt = USD));
+    row.getCell(5).numFmt = "0.00";
+    row.getCell(6).numFmt = "0%";
   }
 
   // Inputs
@@ -332,8 +338,9 @@ export async function buildReport(
   p.addRow(["Weeks per month (seat billing)", pr.weeksPerMonth]);
   p.addRow([]);
   p.addRow(["Enterprise token rates per role"]).font = { bold: true };
-  headerRow(p, ["Role", "Min (USD per seat person-month)", "Max (USD per seat person-month)"]);
-  for (const r of cfg.roles) p.addRow([r, cfg.tokenRates[r].min, cfg.tokenRates[r].max]);
+  headerRow(p, ["Role", "USD per seat person-month"]);
+  for (const r of cfg.roles) p.addRow([r, cfg.tokenRates[r]]);
+  p.addRow(["Range around the Enterprise token usage (±)", cfg.enterpriseTokenMargin.share]).getCell(2).numFmt = "0%";
   for (const [cap, m] of Object.entries(cfg.capabilityTokenMultiplier)) p.addRow([`Token rate multiplier: ${cap}`, m]);
   p.addRow(["Safety range on Team and Individual (±)", cfg.tokenCostMargin.share]).getCell(2).numFmt = "0%";
 
@@ -348,7 +355,7 @@ export async function buildReport(
     allowedHarnessIds: input.allowedHarnessIds,
     answers: input.answers,
     overrides: input.overrides,
-    droppedRoles: input.droppedRoles ?? [],
+    droppedLineIds: input.droppedLineIds ?? [],
     billing,
     pricingPlan: plan,
   }, date);

@@ -12,7 +12,7 @@ import { ResultsStep } from "./steps/ResultsStep";
 import { SurveyStep } from "./steps/SurveyStep";
 import { TimelineStep } from "./steps/TimelineStep";
 
-const STEPS = ["Initials", "Staffing & Skills", "Models & Harness", "Domain Complexity", "Results"] as const;
+const STEPS = ["Bid Context & RFP", "Staffing & Skills", "Models & Harness", "Domain Complexity", "Results"] as const;
 
 export function Wizard() {
   const [state, dispatch] = useReducer(reducer, initialState);
@@ -49,18 +49,18 @@ export function Wizard() {
           allowedHarnessIds: state.allowedHarnessIds,
           answers: state.answers,
           overrides: state.overrides,
-          droppedRoles: state.droppedRoles,
+          droppedLineIds: state.droppedLineIds,
           billing: state.billing,
         },
         config,
         modelCatalog,
       ),
-    [state.timeline, state.allowedModelIds, state.allowedHarnessIds, state.answers, state.overrides, state.droppedRoles, state.billing],
+    [state.timeline, state.allowedModelIds, state.allowedHarnessIds, state.answers, state.overrides, state.droppedLineIds, state.billing],
   );
 
   const stepDone = [
     Boolean(state.bidName && state.clientName),
-    Boolean(state.timeline && state.timeline.lines.every((l) => l.role && (l.capability || state.droppedRoles.includes(l.role)))),
+    Boolean(state.timeline && state.timeline.lines.every((l) => state.droppedLineIds.includes(l.id) || (l.role && l.capability))),
     state.allowedModelIds.length > 0 && state.allowedHarnessIds.length > 0,
     config.survey.every((q) => state.answers[q.id]?.level != null),
     result.ready,

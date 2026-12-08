@@ -27,7 +27,7 @@ Moderate 0.5, Complex 0.75, Most complex 1, set in `config/survey.json`) and, fo
 from that role's configured maximum gain (complexity 0) to its minimum potential (complexity 1). Per-line enablement
 comes from the best allowed model tier, best allowed harness and person capability, and the per-line gain is
 `floor(role) + (Potential − floor(role)) × E`; role gain is baseline PD over adjusted PD. Roles that mostly work with
-people have narrow, low ranges (Delivery Manager 1.2x–1.6x) and Dev the widest (2x–10x). Every role's minimum gain
+people have narrow, low ranges (Delivery Manager 1.2x–1.6x) and Agentic Full Stack Engineer the widest (2x–10x). Every role's minimum gain
 (floor), used when only weak models are allowed, is 1.2x. The person factor is 1.0 for AI Native and 0.5 for AI Adaptive.
 
 #### Scenario: Worked example with the spec's uniform range
@@ -37,11 +37,11 @@ people have narrow, low ranges (Delivery Manager 1.2x–1.6x) and Dev the widest
 
 #### Scenario: Moderate counts as halfway
 - **WHEN** every survey answer is Moderate
-- **THEN** every role's complexity is 0.5 and its potential is the geometric midpoint of its range (Dev 4.47x)
+- **THEN** every role's complexity is 0.5 and its potential is the geometric midpoint of its range (Agentic Full Stack Engineer 4.47x)
 
 #### Scenario: People-facing roles stay low
 - **WHEN** a bid has complexity around 0.6 for every role with full enablement
-- **THEN** Delivery Manager's gain is between 1.2x and 1.5x, RE's is above Delivery Manager's, and Dev's is the highest
+- **THEN** Delivery Manager's gain is between 1.2x and 1.5x, RE's is above Delivery Manager's, and Agentic Full Stack Engineer's is the highest
 
 #### Scenario: No capable model
 - **WHEN** no allowed model reaches the AI Assisted tier
@@ -57,7 +57,7 @@ the gain of every line of that role, with a Reset control.
   timeline; there is no separate AI token usage factor
 
 #### Scenario: Override drives the AI timeline
-- **WHEN** the Dev slider is set below the lowest computed line gain
+- **WHEN** the Agentic Full Stack Engineer slider is set below the lowest computed line gain
 - **THEN** the AI timeline duration is recomputed from that override
 
 ### Requirement: RFP survey pre-fill
@@ -100,7 +100,7 @@ potential under each of the four answers with the other answers held as they are
   complex answer
 
 ### Requirement: Bid context
-Initials SHALL offer an optional free-text Context field (at most 20,000 characters) for what the team knows beyond
+Bid Context & RFP SHALL offer an optional free-text Context field (at most 20,000 characters) for what the team knows beyond
 the RFP. The context SHALL be kept in the browser, sent to the pre-fill with the RFP as untrusted data (either source
 alone is enough), cited with the location "Context" when it supports an answer, and written to the Inputs sheet of the
 Excel report.
@@ -127,7 +127,7 @@ Resource Lines, AI Timeline, Token Cost, Inputs and Parameters sheets, writing n
 ### Requirement: Open a saved report
 The report SHALL carry the bid's inputs in a hidden "Saved bid" sheet, and the app SHALL offer "Open report" in the
 header to upload such a report and restore the bid: names, context, RFP file names, staffing lines, roles,
-capabilities, dropped roles, models, harnesses, survey answers, overrides, plan and billing. Results are recalculated
+capabilities, dropped lines, models, harnesses, survey answers, overrides, plan and billing. Results are recalculated
 with the configuration in effect when the report is opened. RFP files are not stored, so only their names return.
 
 #### Scenario: Carry on with a bid later
@@ -159,21 +159,21 @@ exactly when Q1 is "None".
 The system SHALL show the AI cost under three Claude plans and let the operator choose the one that drives the headline
 cost, the role table and the report summary: Enterprise (seat fee plus token usage at one token rate per role), Team
 (Standard seat for Delivery Manager and UX-UI, Premium for the other roles) and Individual (one subscription per role
-from a lookup table: Pro for Delivery Manager, Ultra for Architect and Dev, Max for the other roles). An "Annual
+from a lookup table: Pro for Delivery Manager, Ultra for Agentic SDLC Architect and Agentic Full Stack Engineer, Max for the other roles). An "Annual
 billing" checkbox SHALL switch Team and Individual between annual and monthly prices for every role at once (default
 from `pricing.defaultBilling`, monthly); Enterprise has one seat price. Plan prices, the
 token rates and the plan per role live in `config/token-costs.json`.
 
-Enterprise token usage per line SHALL be seat person-months × the role's token rate (a min-max range in USD per seat
+Enterprise token usage per line SHALL be seat person-months × the role's token rate (one figure in USD per seat
 person-month, `tokenRates`) × the multiplier for the line's person capability (`capabilityTokenMultiplier`: AI Native
 1, AI Adaptive 1.25) × (1 − AI saving), where the AI saving is the line's human effort saving (1 − AI PD ÷ baseline
-PD). Enterprise is shown as a range (seats plus that token range),
-with the midpoint as the estimate. Team and
+PD). That is the estimate; Enterprise is shown as a range of seats plus the token usage ±30%
+(`enterpriseTokenMargin`, configurable), seats being a fixed price. Team and
 Individual show one fixed figure and, to be safe, a ±20% safety range (`tokenCostMargin`; USD 4,600 shows
 USD 3,680 – 5,520).
 
 The cost tables SHALL have one row per staffing line, in the order of Staffing & Skills, labelled by the line's role
-(the line title is shown small to tell lines of the same role apart); lines of dropped roles are left out. Seats SHALL
+(the line title is shown small to tell lines of the same role apart); dropped lines are left out. Seats SHALL
 be counted per line: the AI timeline is cut into billing months of `weeksPerMonth` weeks, and in each month a line needs
 its highest weekly AI FTE rounded up to whole people. Seat person-months are those monthly numbers summed.
 
@@ -183,7 +183,7 @@ person-month with the capability multiplier applied, the AI saving, and the toke
 panel keeps no other explanation, notes or lookup tables; prices and rates are in the config and the Excel report.
 
 #### Scenario: Same rows as the staffing
-- **WHEN** Staffing & Skills has 7 lines (Delivery Manager, RE, UX-UI, Dev, Dev, Dev, DevOps)
+- **WHEN** Staffing & Skills has 7 lines (Delivery Manager, RE, UX-UI, Agentic Full Stack Engineer, Agentic Full Stack Engineer, Agentic Full Stack Engineer, DevOps)
 - **THEN** each plan's calculation table has the same 7 rows in the same order
 
 #### Scenario: Team plan
@@ -191,19 +191,19 @@ panel keeps no other explanation, notes or lookup tables; prices and rates are i
 - **THEN** the AI cost is USD 2,900 at monthly billing, and USD 2,320 with "Annual billing" ticked
 
 #### Scenario: Role without lines
-- **WHEN** the baseline has no Architect line
-- **THEN** no plan's calculation table shows Architect
+- **WHEN** the baseline has no Agentic SDLC Architect line
+- **THEN** no plan's calculation table shows Agentic SDLC Architect
 
 #### Scenario: Individual plan per role
-- **WHEN** the operator chooses Individual for the worked example (Delivery Manager 2, Architect and Dev 12, the other
+- **WHEN** the operator chooses Individual for the worked example (Delivery Manager 2, Agentic SDLC Architect and Agentic Full Stack Engineer 12, the other
   roles 14 seat person-months)
 - **THEN** the AI cost is exactly USD 3,840 at monthly billing (2 × 20 + 14 × 100 + 12 × 200), and USD 3,834 annual
 
 #### Scenario: Token cost by person capability
-- **WHEN** a Dev line has 5 seat person-months, the Dev token rate is USD 900 – 1,600 per person-month and the line
-  saves 75% of its effort with AI
-- **THEN** its token usage is USD 1,125 – 2,000 if the line is AI Native (× 1), and USD 1,406 – 2,500 if it is AI
-  Adaptive (× 1.25)
+- **WHEN** an Agentic Full Stack Engineer line has 5 seat person-months, the role's token rate is USD 1,250 per
+  person-month and the line saves 75% of its effort with AI
+- **THEN** its token usage is USD 1,563 (range 1,094 – 2,031 at ±30%) if the line is AI Native (× 1), and USD 1,953
+  (1,367 – 2,539) if it is AI Adaptive (× 1.25)
 
 #### Scenario: Checking the calculation
 - **WHEN** the operator selects a plan
@@ -232,30 +232,42 @@ live in `config/claude-plan-comparison.json`; the page names the sources and say
 - **WHEN** the operator clicks "Team" in the comparison
 - **THEN** Team becomes the chosen plan, as if its plan card had been chosen
 
-### Requirement: Dropping a role from the agentic process
-In Staffing & Skills the operator SHALL be able to drop a role from the agentic process, with a "Drop role" button on
-each resource line (it drops every line of that role; "Restore" brings it back) and in the Role mix (for example RE when the
-baseline has a BA but the AI plan does without one). The lines of a dropped role SHALL get no AI effort, no seats and
-no token cost, SHALL NOT shape the AI timeline and SHALL NOT need a person capability. Their baseline PD SHALL be left
-out of the effort comparison and reported separately. Results and the Excel Summary SHALL name the dropped roles.
+### Requirement: Dropping lines from the agentic process
+In Staffing & Skills the operator SHALL be able to drop a single resource line from the agentic process with a
+"Drop line" button on that line ("Restore" brings it back); other lines of the same role stay. The Role mix SHALL offer
+a shortcut that drops or restores every line of a role at once, and shows a role with some lines dropped as partly
+ticked. A dropped line SHALL get no AI effort, no seats and no token cost, SHALL NOT shape the AI timeline and SHALL NOT
+need a person capability. Its baseline PD SHALL be left out of the effort comparison and reported separately. Results
+and the Excel Summary SHALL name the dropped lines with their roles. A bid saved with dropped roles opens with those
+roles' lines dropped.
 
-#### Scenario: Dropping RE
-- **WHEN** the operator clicks "Drop role" on the BA line (role RE)
-- **THEN** RE is not in the cost tables, the BA lines disappear from the AI timeline, and
-  Results names RE and the baseline PD left out
+#### Scenario: Dropping one of several lines of a role
+- **WHEN** the operator clicks "Drop line" on one of two Agentic Full Stack Engineer lines
+- **THEN** only that line leaves the effort, AI timeline and cost tables; the other Agentic Full Stack Engineer line stays, and Results names
+  the dropped line and the baseline PD left out
 
-#### Scenario: Dropping the slowest line's role
-- **WHEN** the dropped role holds the slowest delivery line
+#### Scenario: Dropping a whole role from the Role mix
+- **WHEN** the operator unticks RE in the Role mix
+- **THEN** every RE line is dropped, and ticking RE again restores them all
+
+#### Scenario: Dropping the slowest line
+- **WHEN** the dropped line is the slowest delivery line
 - **THEN** the next slowest line sets the AI duration, so the AI timeline can get shorter and other roles can need more
   people per month
 
 #### Scenario: Nothing left
-- **WHEN** every role is dropped
-- **THEN** results are not available and the operator is asked to keep at least one role
+- **WHEN** every line is dropped
+- **THEN** results are not available and the operator is asked to keep at least one line
 
 ### Requirement: Results in two parts
-Results SHALL show the headline figures, then two parts: Human effort (Gain per role first, then the effort, inputs,
+Results SHALL show the headline figures: effort against the whole baseline (dropped lines count as saved), duration,
+the overall gain on the same basis with no per-role range, and the AI cost as three lines (Individual, Team,
+Enterprise), each reading "<plan> <estimate> USD Between <low> – <high>" and nothing else. Then two parts: Human effort (Gain per role first, then the effort, inputs,
 AI timeline and resource lines) and Token costs (the AI cost by Claude plan and the security comparison).
+
+#### Scenario: Headline with a dropped line
+- **WHEN** the baseline is 402 PD, lines worth 68 PD are dropped and the AI plan needs 112 PD
+- **THEN** the effort card reads 402 → 112 PD (−290 PD, 72% less) and the overall gain is 3.59x
 
 #### Scenario: Reading the results
 - **WHEN** the operator opens Results
@@ -263,9 +275,9 @@ AI timeline and resource lines) and Token costs (the AI cost by Claude plan and 
 
 ### Requirement: Compact resource lines table
 The Staffing & Skills resource lines table SHALL show per line the title, role, person capability, active weeks,
-baseline PD and the "Drop role" button. It SHALL NOT show the weekly staffing chart or a per-line "Follows project
+baseline PD and the "Drop line" button. It SHALL NOT show the weekly staffing chart or a per-line "Follows project
 length" switch; which lines follow the project length comes from `followsProject` in `config/staffing.json`.
 
 #### Scenario: Reading the table
 - **WHEN** the operator opens Staffing & Skills
-- **THEN** each line shows its role, capability, weeks, baseline PD and "Drop role", with no weekly staffing chart
+- **THEN** each line shows its role, capability, weeks, baseline PD and "Drop line", with no weekly staffing chart
