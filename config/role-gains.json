@@ -5,10 +5,10 @@
     "Delivery Manager": { "floor": 1.2, "minPotential": 1.2, "maxGain": 1.6 },
     "RE": { "floor": 1.2, "minPotential": 1.4, "maxGain": 5.0 },
     "UX-UI": { "floor": 1.2, "minPotential": 1.4, "maxGain": 4.0 },
-    "Agentic SDLC Architect": { "floor": 1.2, "minPotential": 1.6, "maxGain": 5.0 },
+    "Agentic SDLC Architect": { "floor": 1.2, "minPotential": 1.6, "maxGain": 4.2 },
     "QA": { "floor": 1.2, "minPotential": 1.8, "maxGain": 6.0 },
     "DevOps": { "floor": 1.2, "minPotential": 1.8, "maxGain": 4.0 },
-    "Agentic Full Stack Engineer": { "floor": 1.2, "minPotential": 2.0, "maxGain": 10.0 }
+    "Agentic Full Stack Engineer": { "floor": 1.2, "minPotential": 1.6, "maxGain": 10.0 }
   },
   "personFactors": { "AI Native": 1.0, "AI Adaptive": 0.5 },
   "aiOverhead": {
