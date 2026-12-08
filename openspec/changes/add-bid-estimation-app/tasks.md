@@ -8,6 +8,7 @@
 - [x] 1.7 Unit tests: worked example, boundary checks, overrides, parser, report
 - [x] 1.8 README with stack and reason
 - [x] 1.12 AI cost by Claude plan (Enterprise, Team, Individual)
+- [x] 1.30 RFP and context accept XLSX files (visible sheets, row by row)
 - [x] 1.29 Report named <bid>-bid-estimation-report-<date>.xlsx; "Open report" restores a bid from its saved inputs
 - [x] 1.28 Survey level scores in config (Moderate = 0.5), AI Adaptive person factor 0.5; config files renamed to role-gains.json, model-harness-gains.json and claude-plan-comparison.json
 - [x] 1.27 Staffing & Skills: no weekly staffing chart or per-line "Follows project length"; "Drop role" button per line

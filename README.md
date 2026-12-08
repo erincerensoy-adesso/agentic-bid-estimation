@@ -31,7 +31,7 @@ same pure module (`lib/calc.ts`), and Next.js gives the UI and the few server ro
 timeline parsing, export) in one process started with one command. It also matches the stack already used by the
 `frontend/` app in this repository.
 
-Libraries: `exceljs` (read the timeline, write the report), `unpdf` and `mammoth` (PDF / DOCX text), `@anthropic-ai/sdk`
+Libraries: `exceljs` (read the timeline, write the report), `unpdf`, `mammoth` and `exceljs` (PDF / DOCX / XLSX text), `@anthropic-ai/sdk`
 with `zod` (structured survey pre-fill), `vitest` (tests). The chart is plain SVG.
 
 ## Layout

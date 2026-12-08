@@ -44,9 +44,9 @@ export function BidStep({ state, dispatch, rfpFiles, onGoTo }: {
 
   function acceptFiles(files: File[]) {
     if (files.length === 0) return;
-    const bad = files.filter((f) => !/\.(pdf|docx)$/i.test(f.name));
+    const bad = files.filter((f) => !/\.(pdf|docx|xlsx)$/i.test(f.name));
     if (bad.length) {
-      setFileError(`Only PDF and DOCX files are accepted: ${bad.map((f) => f.name).join(", ")}`);
+      setFileError(`Only PDF, DOCX and XLSX files are accepted: ${bad.map((f) => f.name).join(", ")}`);
       return;
     }
     if (files.reduce((a, f) => a + f.size, 0) > MAX) {
@@ -97,14 +97,14 @@ export function BidStep({ state, dispatch, rfpFiles, onGoTo }: {
         <section className="panel rfp-card" aria-labelledby="rfp-h">
           <div className="panel-title">
             <h2 id="rfp-h">RFP and context</h2>
-            <p>PDF or DOCX, one or more files, 50 MB in total. Read once, never stored.</p>
+            <p>PDF, DOCX or XLSX, one or more files, 50 MB in total. Read once, never stored.</p>
           </div>
 
           <input
             id={inputId}
             className="sr-only"
             type="file"
-            accept=".pdf,.docx"
+            accept=".pdf,.docx,.xlsx"
             multiple
             onChange={(e) => { acceptFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }}
           />
