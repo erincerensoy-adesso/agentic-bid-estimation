@@ -1,6 +1,6 @@
 "use client";
 
-import type { Dispatch } from "react";
+import { useState, type Dispatch } from "react";
 import { planComparison as pc } from "@/lib/config";
 import { PLANS } from "@/lib/pricing";
 import type { Action } from "@/lib/state";
@@ -15,12 +15,51 @@ const MARK: Record<ComparisonMark, { icon: string; label: string }> = {
 };
 
 /** Customer-facing security comparison: a summary (pros and cons per plan) and the detail rows; the chosen plan is highlighted. */
-export function PlanComparison({ plan, dispatch }: { plan: PricingPlan; dispatch: Dispatch<Action> }) {
+export function PlanComparison({ plan, bidName, dispatch }: { plan: PricingPlan; bidName: string; dispatch: Dispatch<Action> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function downloadWord() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/security-doc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan, bidName }),
+      });
+      if (!res.ok) {
+        setError((await res.json()).error ?? "Export failed.");
+        return;
+      }
+      const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "security-data-protection.docx";
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError("The server could not be reached.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section className="panel" aria-labelledby="cmp-h">
       <div className="panel-title">
         <h2 id="cmp-h">Security and data protection by Claude plan</h2>
         <p>Source: {pc.source}.</p>
+        <span className="pc-export">
+          <button className="btn icon" onClick={downloadWord} disabled={busy} title="Word document with the Summary and Details, the chosen plan marked">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M5 21h14" />
+            </svg>
+            {busy ? "Preparing…" : "Download Word document"}
+          </button>
+          {error && <span className="notice error inline">{error}</span>}
+        </span>
       </div>
 
       <h3 className="pc-part">Summary</h3>

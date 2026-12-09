@@ -108,7 +108,7 @@ export function ResultsStep({ state, dispatch, result }: { state: BidState; disp
 
       <PlanCards result={result} plan={state.pricingPlan} billing={state.billing} dispatch={dispatch} />
 
-      <PlanComparison plan={state.pricingPlan} dispatch={dispatch} />
+      <PlanComparison plan={state.pricingPlan} bidName={state.bidName} dispatch={dispatch} />
       </section>
 
       {state.prefill.state === "running" && <p className="footnote">The RFP pre-fill is still running; survey answers may change.</p>}

@@ -284,6 +284,12 @@ live in `config/claude-plan-comparison.json`; the page names the sources and say
 - **WHEN** the operator clicks "Team" in the comparison
 - **THEN** Team becomes the chosen plan, as if its plan card had been chosen
 
+#### Scenario: Exporting the comparison to Word
+- **WHEN** the operator clicks "Download Word document" in the comparison
+- **THEN** a .docx named `<bid-name>-security-data-protection-<YYYY-MM-DD>.docx` downloads with the Summary (each
+  plan's covers, best for, includes and not included) and the Details table (landscape, the marks as ✓, ~ and ✕ with
+  their shading), the chosen plan marked, and the source, disclaimer and sources
+
 ### Requirement: Dropping lines from the agentic process
 In Staffing & Skills the operator SHALL be able to drop a single resource line from the agentic process with a
 "Drop line" button on that line ("Restore" brings it back); other lines of the same role stay. The Role mix SHALL offer

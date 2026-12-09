@@ -171,6 +171,7 @@ td.notes { white-space: normal; min-width: 260px; max-width: 420px; color: var(-
 .panel-title { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 1rem; }
 .panel-title h2 { margin: 0; }
 .panel-title p { margin: 0; color: var(--ink-2); font-size: 0.875rem; }
+.pc-export { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
 .footnote { margin: 0.75rem 0 0; color: var(--muted); font-size: 0.8rem; }
 .legend { display: flex; flex-wrap: wrap; gap: 1rem; font-size: 0.8rem; color: var(--ink-2); }
 .legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
